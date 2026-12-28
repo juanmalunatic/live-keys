@@ -1,0 +1,26 @@
+# Local sounds, samples and captures: never publish without explicit rights
+*.sf2
+*.sf3
+*.sfz
+*.wav
+*.flac
+*.mp3
+*.aiff
+*.mid
+*.midi
+*.apk
+*.aab
+
+# Android/Gradle and native build output
+.gradle/
+.idea/
+local.properties
+*.iml
+**/build/
+**/.cxx/
+**/.externalNativeBuild/
+*.jks
+*.keystore
+.env
+.env.*
+/local/
