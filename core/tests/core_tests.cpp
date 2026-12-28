@@ -1,0 +1,260 @@
+// Pruebas L0. Cada caso es un proceso de ctest: `core_tests <caso>`.
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <functional>
+#include <initializer_list>
+#include <map>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "livekeys/engine.h"
+#include "test_soundfont.h"
+
+using namespace livekeys;
+
+namespace {
+
+int failures = 0;
+std::string caseName;
+
+#define CHECK(condition)                                                     \
+    do {                                                                     \
+        if (!(condition)) {                                                  \
+            std::printf("FALLA %s:%d: %s\n", __FILE__, __LINE__, #condition); \
+            ++failures;                                                      \
+        }                                                                    \
+    } while (0)
+
+constexpr float kSilence = 1e-4f;
+constexpr float kAudible = 0.01f;
+
+struct Rig {
+    Engine engine;
+    std::string error;
+
+    Rig() {
+        const std::string path = caseName + "_test.sf2";  // Uno por proceso: corren en paralelo.
+        CHECK(writeTestSoundFont(path));
+        CHECK(engine.loadSoundFont(path, error));
+        CHECK(engine.selectProgram(0, 0, 0));
+    }
+    void midi(std::initializer_list<uint8_t> bytes) { engine.handleMidi(bytes.begin(), bytes.size()); }
+
+    std::vector<float> render(double seconds) {
+        constexpr int kBlock = 192;
+        const int blocks = static_cast<int>(seconds * 48000 / kBlock);
+        std::vector<float> audio(static_cast<size_t>(blocks) * kBlock * 2);
+        for (int b = 0; b < blocks; ++b) engine.render(&audio[static_cast<size_t>(b) * kBlock * 2], kBlock);
+        return audio;
+    }
+    // Estado medido solo sobre el audio renderizado en esta llamada.
+    EngineStatus after(double seconds) {
+        engine.takeStatus();
+        render(seconds);
+        return engine.takeStatus();
+    }
+    void checkSilent() {
+        render(1.0);  // Deja terminar las colas.
+        const EngineStatus s = after(0.2);
+        CHECK(s.heldNotes == 0);
+        CHECK(!s.sustainDown);
+        CHECK(s.activeVoices == 0);
+        CHECK(s.peakLeft < kSilence && s.peakRight < kSilence);
+    }
+};
+
+std::vector<MidiMessage> parse(std::initializer_list<uint8_t> bytes) {
+    MidiParser parser;
+    std::vector<MidiMessage> messages;
+    MidiMessage m;
+    for (uint8_t b : bytes) if (parser.push(b, m)) messages.push_back(m);
+    return messages;
+}
+
+void parser() {
+    auto m = parse({0x90, 60, 100, 62, 101});  // Running status.
+    CHECK(m.size() == 2 && m[1].status == 0x90 && m[1].data1 == 62 && m[1].data2 == 101);
+    m = parse({0x90, 0xF8, 60, 0xFE, 100});  // Reloj y active sensing intercalados.
+    CHECK(m.size() == 1 && m[0].data1 == 60 && m[0].data2 == 100);
+    m = parse({0xF0, 1, 2, 3, 0xF7, 5, 6, 0xC3, 7});  // SysEx, datos huérfanos, programa.
+    CHECK(m.size() == 1 && m[0].type() == 0xC0 && m[0].channel() == 3 && m[0].data1 == 7);
+    m = parse({12, 13, 0x80, 60, 0});  // Flujo empezado a mitad de mensaje.
+    CHECK(m.size() == 1 && m[0].type() == 0x80);
+}
+
+void silence() {
+    Rig r;
+    const EngineStatus s = r.after(0.2);
+    CHECK(s.soundFontLoaded);
+    CHECK(s.framesRendered > 0);
+    CHECK(s.renderErrors == 0);
+    CHECK(s.peakLeft < kSilence && s.peakRight < kSilence);
+}
+
+void note() {
+    Rig r;
+    r.midi({0x90, 69});  // Mensaje partido entre dos lecturas.
+    r.midi({100});
+    EngineStatus s = r.after(0.2);
+    CHECK(s.midiMessages == 1 && s.noteOns == 1 && s.heldNotes == 1);
+    CHECK(s.activeVoices > 0);
+    CHECK(s.peakLeft > kAudible && s.peakRight > kAudible);
+    r.midi({0x90, 69, 0});
+    r.checkSilent();
+}
+
+void pitch() {
+    Rig r;
+    r.midi({0x90, 69, 100});
+    r.render(0.1);
+    const std::vector<float> audio = r.render(1.0);
+    int crossings = 0;
+    for (size_t i = 2; i < audio.size(); i += 2) crossings += audio[i - 2] < 0 && audio[i] >= 0;
+    std::printf("cruces por segundo: %d\n", crossings);
+    CHECK(std::abs(crossings - 440) <= 2);
+}
+
+void sustain() {
+    Rig r;
+    r.midi({0xB0, 64, 127, 0x90, 60, 100, 0x80, 60, 0});
+    r.render(1.0);
+    EngineStatus s = r.after(0.2);
+    CHECK(s.heldNotes == 0 && s.sustainDown);
+    CHECK(s.peakLeft > kAudible);
+    r.midi({0xB0, 64, 0});
+    r.checkSilent();
+}
+
+void stereo() {
+    Rig r;
+    for (int program : {1, 2}) {
+        CHECK(r.engine.selectProgram(0, 0, program));
+        r.midi({0x90, 60, 100});
+        const EngineStatus s = r.after(0.2);
+        const float on = program == 1 ? s.peakLeft : s.peakRight;
+        const float off = program == 1 ? s.peakRight : s.peakLeft;
+        CHECK(on > kAudible);
+        CHECK(off < on * 0.01f);
+        r.midi({0x80, 60, 0});
+        r.checkSilent();
+    }
+}
+
+void change_while_held() {
+    Rig r;
+    r.midi({0xB0, 64, 127, 0x90, 60, 100});
+    r.render(0.1);
+    CHECK(r.engine.selectProgram(0, 0, 1));
+    r.midi({0x90, 64, 100, 0x80, 60, 0, 0x80, 64, 0});
+    CHECK(r.after(0.2).peakLeft > kAudible);
+    r.midi({0xB0, 64, 0});
+    r.checkSilent();
+}
+
+void midi_disconnect() {
+    Rig r;
+    r.midi({0xB0, 64, 127, 0x90, 60, 100, 0x90, 64});  // Se corta a mitad de mensaje.
+    r.render(0.1);
+    r.engine.releaseAll();
+    r.midi({100});  // El resto huérfano no debe sonar tras reconectar.
+    r.checkSilent();
+    r.midi({0x90, 60, 100});
+    CHECK(r.after(0.1).peakLeft > kAudible);
+}
+
+void panic() {
+    Rig r;
+    for (uint8_t key = 40; key < 80; ++key) r.midi({0x90, key, 127});
+    r.render(0.1);
+    r.engine.panic();
+    r.render(0.05);
+    const EngineStatus s = r.after(0.1);
+    CHECK(s.activeVoices == 0 && s.heldNotes == 0);
+    CHECK(s.peakLeft < kSilence && s.peakRight < kSilence);
+}
+
+void bad_soundfont() {
+    Rig r;
+    CHECK(!r.engine.loadSoundFont("no_existe.sf2", r.error));
+    CHECK(!r.error.empty());
+    { std::ofstream("corrupto.sf2", std::ios::binary) << "RIFF\x10\0\0\0sfbkbasura"; }
+    CHECK(!r.engine.loadSoundFont("corrupto.sf2", r.error));
+    CHECK(!r.engine.selectProgram(0, 0, 99));
+    r.midi({0x90, 60, 100});  // El banco anterior sigue sonando.
+    CHECK(r.after(0.1).peakLeft > kAudible);
+}
+
+void stress_changes() {
+    Rig r;
+    std::mt19937 random(1234);
+    std::vector<uint8_t> held;
+    for (int i = 0; i < 5000; ++i) {
+        CHECK(r.engine.selectProgram(0, 0, static_cast<int>(random() % 3)));
+        const uint8_t key = static_cast<uint8_t>(36 + random() % 60);
+        r.midi({0x90, key, static_cast<uint8_t>(1 + random() % 127)});
+        held.push_back(key);
+        if (random() % 4 == 0) r.midi({0xB0, 64, static_cast<uint8_t>(random() % 2 ? 127 : 0)});
+        while (held.size() > 8) {
+            r.midi({0x80, held.front(), 0});
+            held.erase(held.begin());
+        }
+        r.render(0.004);
+    }
+    for (uint8_t key : held) r.midi({0x80, key, 0});
+    r.midi({0xB0, 64, 0});
+    r.checkSilent();
+    CHECK(r.engine.takeStatus().renderErrors == 0);
+}
+
+void threads() {
+    Rig r;
+    std::atomic<bool> done{false};
+    std::thread audio([&] {
+        std::vector<float> block(192 * 2);
+        while (!done) r.engine.render(block.data(), 192);
+    });
+    std::thread ui([&] {
+        while (!done) {
+            r.engine.takeStatus();
+            r.engine.setGain(0.5f);
+            std::this_thread::yield();
+        }
+    });
+    for (int i = 0; i < 20000; ++i) {
+        const uint8_t key = static_cast<uint8_t>(36 + i % 60);
+        r.midi({0x90, key, 100});
+        if (i % 50 == 0) r.engine.selectProgram(0, 0, i / 50 % 3);
+        r.midi({0x80, key, 0});
+    }
+    done = true;
+    audio.join();
+    ui.join();
+    r.checkSilent();
+    CHECK(r.engine.takeStatus().noteOffs == 20000);
+}
+
+const std::map<std::string, std::function<void()>> kCases = {
+    {"parser", parser}, {"silence", silence}, {"note", note}, {"pitch", pitch},
+    {"sustain", sustain}, {"stereo", stereo}, {"change_while_held", change_while_held},
+    {"midi_disconnect", midi_disconnect}, {"panic", panic}, {"bad_soundfont", bad_soundfont},
+    {"stress_changes", stress_changes}, {"threads", threads},
+};
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    const auto it = argc == 2 ? kCases.find(argv[1]) : kCases.end();
+    if (it == kCases.end()) {
+        std::printf("Uso: core_tests <caso>\n");
+        for (const auto& c : kCases) std::printf("  %s\n", c.first.c_str());
+        return 2;
+    }
+    caseName = it->first;
+    it->second();
+    std::printf("%s: %d fallas\n", caseName.c_str(), failures);
+    return failures ? 1 : 0;
+}

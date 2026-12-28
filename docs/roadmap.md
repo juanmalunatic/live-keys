@@ -5,9 +5,10 @@ Estado al 2026-12-27. Hitos sin fechas prometidas. Cada fase tiene una condició
 ## M0 — núcleo propio comprobable (siguiente)
 
 **M0a, Windows (L0)**
-- [ ] Instalar JDK, SDK, NDK, CMake y emulador; fijar versiones de todo, incluidas FluidSynth y Oboe, y revisar licencias.
-- [ ] `core` mínimo: cargar SF2, Note On/Off, sustain, programa, volumen, medidor L/R.
-- [ ] SF2 de prueba generado por script. Pruebas que rendericen audio y verifiquen señal, silencio y ausencia de notas colgadas.
+- [x] Instalar JDK, SDK, NDK, CMake y emulador con versiones fijas (`tools/setup-windows.ps1`). FluidSynth 2.6.4.
+- [ ] Fijar la versión de Oboe y revisar licencias de dependencias.
+- [x] `core` mínimo: cargar SF2, Note On/Off, sustain, programa, volumen, medidor L/R.
+- [x] SF2 de prueba generado por código propio. Pruebas que rendericen audio y verifiquen señal, silencio y ausencia de notas colgadas.
 
 **M0b, emulador (L1)**
 - [ ] APK mínima con stream Oboe propio, AMidi, estado por tramo y tono de prueba.

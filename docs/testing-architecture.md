@@ -1,6 +1,6 @@
 # Arquitectura comprobable y pruebas desatendidas
 
-Fecha: 2026-12-27. Estado: diseño; nada de esto está implementado ni probado. Complementa la [arquitectura v0.1](architecture-v0.1.md) y la modifica donde se indica en [decisiones](decisions-and-status.md).
+Fecha: 2026-12-27. Estado: `core` y L0 implementados y en verde; `platform`, `app`, L1 y L2 pendientes. Complementa la [arquitectura v0.1](architecture-v0.1.md) y la modifica donde se indica en [decisiones](decisions-and-status.md).
 
 ## Objetivo
 
@@ -60,6 +60,22 @@ La app no puede comprobar la salida analógica de la interfaz ni los cables. Ese
 ## Entorno observado en el PC de desarrollo (2026-12-27)
 
 - i7-11800H, 15.7 GB de RAM, 27.4 GB libres en C:, hipervisor de Windows activo.
-- ADB en `C:\Sw\android-platform-tools`. Java instalado: Zulu 8 JRE.
-- No se encontraron Android SDK, NDK, emulador ni CMake en las rutas habituales. Faltan junto con un JDK actual.
+- Herramientas portables en `C:\Sw\live-keys-dev`, sin cambios en PATH. Versiones en `tools/setup-windows.ps1` y `tools/android-packages.txt`.
+- `emulator -accel-check` informa WHPX utilizable; todavía no se ha arrancado una imagen.
 - El driver AEHD del emulador se retira el 2026-12-31; usar WHPX.
+
+## Cómo ejecutar
+
+```powershell
+pwsh tools/setup-windows.ps1   # una vez; acepta las licencias del SDK de Android
+pwsh tools/test-l0.ps1         # compila el núcleo y corre L0
+```
+
+## Registro
+
+### 2026-12-27 · L0 · rama `m0a-core`
+
+- Windows 10, FluidSynth 2.6.4, Clang 23.1.8, SF2 senoidal generado: 12 de 12 pruebas. Suite en menos de 1 s.
+- `core` compila además para `arm64-v8a` y `x86_64` con NDK 29.0.14206865. No se ha ejecutado en Android.
+- **Hallazgo: pérdida permanente de voces en FluidSynth.** La cola interna de voces terminadas tiene el tamaño de la polifonía inicial. Con avalanchas de notas se llena y esas voces no vuelven; ni *All Sounds Off* ni `fluid_synth_system_reset` las recuperan. Con polifonía 128 y audio a tiempo real se observó desde 3.000 mensajes/s sostenidos; no a 1.000, ni con acordes de 40 voces cada 100 ms con pedal y polifonía saturada.
+  Mitigación: crear el sintetizador con 8 veces la polifonía y bajar luego el límite. La prueba `threads` fallaba antes y pasó 11 de 11 veces después. Es una mitigación, no una garantía ante cualquier carga.

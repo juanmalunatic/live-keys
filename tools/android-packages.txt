@@ -1,0 +1,8 @@
+# Paquetes del SDK de Android que instala setup-windows.ps1.
+cmake/4.1.2
+platform-tools
+platforms/android-36
+build-tools/36.0.0
+ndk/29.0.14206865
+emulator
+system-images/android-36/default/x86_64

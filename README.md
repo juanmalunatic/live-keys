@@ -2,7 +2,7 @@
 
 Aplicación Android para interpretar SoundFonts (SF2) en vivo con un controlador MIDI, diseñada para ensayos y conciertos. El objetivo no es competir con una DAW ni crear un sintetizador desde cero: queremos un instrumento de escenario confiable, rápido, sencillo de operar y fácil de diagnosticar.
 
-**Estado al 27 de diciembre de 2026:** especificación y arquitectura recuperadas; implementación de Live Keys pendiente. Este repositorio arranca con documentación, no con una APK ni con pruebas de funcionamiento propias.
+**Estado al 27 de diciembre de 2026:** núcleo de síntesis y MIDI probado solo en Windows. Todavía no hay APK ni pruebas en Android.
 
 ## Prioridades (en orden)
 
@@ -26,6 +26,6 @@ Ruta prevista: Android Views + Kotlin mínimo → Android MIDI/AMidi → C++17/N
 
 ## Próxima tarea
 
-M0a del [roadmap](docs/roadmap.md): preparar el entorno en Windows y construir el núcleo propio mínimo con FluidSynth, probado sin teléfono. La app se escribe desde cero; no se parte de otra aplicación.
+M0b del [roadmap](docs/roadmap.md): APK mínima con stream Oboe propio, probada en el emulador. El núcleo ya existe y pasa sus pruebas en Windows (`tools/test-l0.ps1`). La app se escribe desde cero; no se parte de otra aplicación.
 
 Los SoundFonts personales, muestras, grabaciones, credenciales y binarios de terceros sin derechos de redistribución no forman parte de este repositorio. El banco KehoeKeys v1 se mantiene en su flujo de autoría separado. No se ha elegido licencia para el código propio; revisar licencias de dependencias y avisos antes de incorporar código externo o distribuir una APK.

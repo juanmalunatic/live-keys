@@ -1,0 +1,191 @@
+#include "livekeys/engine.h"
+
+#include <fluidsynth.h>
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace livekeys {
+namespace {
+
+constexpr int kVoiceQueueHeadroom = 8;
+
+void raisePeak(std::atomic<float>& peak, float value) noexcept {
+    float current = peak.load(std::memory_order_relaxed);
+    while (value > current &&
+           !peak.compare_exchange_weak(current, value, std::memory_order_relaxed)) {
+    }
+}
+
+}  // namespace
+
+void Engine::SettingsDeleter::operator()(fluid_settings_t* p) const { delete_fluid_settings(p); }
+void Engine::SynthDeleter::operator()(fluid_synth_t* p) const { delete_fluid_synth(p); }
+
+Engine::Engine(const EngineConfig& config) : settings_(new_fluid_settings()) {
+    if (!settings_) throw std::runtime_error("FluidSynth: no se pudo crear la configuración");
+    fluid_settings_t* s = settings_.get();
+    fluid_settings_setnum(s, "synth.sample-rate", config.sampleRate);
+    // La cola interna de voces terminadas se dimensiona al crear el sintetizador. Si se
+    // llena, FluidSynth 2.6.4 pierde voces para siempre; se crea con holgura y el límite
+    // real se aplica después. Lo cubre la prueba `threads`.
+    fluid_settings_setint(s, "synth.polyphony", config.polyphony * kVoiceQueueHeadroom);
+    fluid_settings_setnum(s, "synth.gain", config.gain);
+    fluid_settings_setint(s, "synth.cpu-cores", 1);
+    fluid_settings_setint(s, "synth.dynamic-sample-loading", 0);
+    fluid_settings_setint(s, "synth.reverb.active", 0);
+    fluid_settings_setint(s, "synth.chorus.active", 0);
+    synth_.reset(new_fluid_synth(s));
+    if (!synth_) throw std::runtime_error("FluidSynth: no se pudo crear el sintetizador");
+    fluid_synth_set_polyphony(synth_.get(), config.polyphony);
+}
+
+Engine::~Engine() = default;
+
+bool Engine::loadSoundFont(const std::string& path, std::string& error) {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    // fluid_synth_sfload no distingue el motivo; se separa el caso más común.
+    if (!fluid_is_soundfont(path.c_str())) {
+        error = "El archivo no existe o no es un SoundFont: " + path;
+        return false;
+    }
+    const int id = fluid_synth_sfload(synth_.get(), path.c_str(), 1);
+    if (id == FLUID_FAILED) {
+        error = "FluidSynth no pudo cargar: " + path;
+        return false;
+    }
+    if (soundFontId_ >= 0) {
+        releaseControls();
+        fluid_synth_all_sounds_off(synth_.get(), -1);
+        fluid_synth_sfunload(synth_.get(), soundFontId_, 1);
+    }
+    soundFontId_ = id;
+    error.clear();
+    return true;
+}
+
+void Engine::handleMidi(const uint8_t* bytes, size_t size) {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    MidiMessage message;
+    for (size_t i = 0; i < size; ++i) {
+        if (parser_.push(bytes[i], message)) dispatch(message);
+    }
+}
+
+void Engine::dispatch(const MidiMessage& m) {
+    fluid_synth_t* synth = synth_.get();
+    const int channel = m.channel();
+    const size_t note = static_cast<size_t>(channel) * 128 + m.data1;
+    ++midiMessages_;
+
+    switch (m.type()) {
+        case 0x90:
+            if (m.data2 > 0) {
+                ++noteOns_;
+                held_.set(note);
+                fluid_synth_noteon(synth, channel, m.data1, m.data2);
+                break;
+            }
+            [[fallthrough]];  // Note On con velocidad 0 equivale a Note Off.
+        case 0x80:
+            ++noteOffs_;
+            held_.reset(note);
+            fluid_synth_noteoff(synth, channel, m.data1);
+            break;
+        case 0xA0:
+            fluid_synth_key_pressure(synth, channel, m.data1, m.data2);
+            break;
+        case 0xB0:
+            if (m.data1 == 64) sustain_.set(channel, m.data2 >= 64);
+            if (m.data1 == 121) sustain_.reset(channel);  // Reset All Controllers.
+            if (m.data1 == 120 || m.data1 >= 123) {       // All Sound/Notes Off.
+                for (size_t k = 0; k < 128; ++k) held_.reset(static_cast<size_t>(channel) * 128 + k);
+            }
+            fluid_synth_cc(synth, channel, m.data1, m.data2);
+            break;
+        case 0xC0:
+            fluid_synth_program_change(synth, channel, m.data1);
+            break;
+        case 0xD0:
+            fluid_synth_channel_pressure(synth, channel, m.data1);
+            break;
+        case 0xE0:
+            fluid_synth_pitch_bend(synth, channel, m.data1 | (m.data2 << 7));
+            break;
+        default:
+            break;
+    }
+}
+
+bool Engine::selectProgram(int channel, int bank, int program) {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    if (soundFontId_ < 0) return false;
+    return fluid_synth_program_select(synth_.get(), channel, soundFontId_, bank, program) == FLUID_OK;
+}
+
+void Engine::setGain(float gain) {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    fluid_synth_set_gain(synth_.get(), std::clamp(gain, 0.0f, 10.0f));
+}
+
+void Engine::releaseControls() {
+    for (int channel = 0; channel < kChannels; ++channel) {
+        fluid_synth_cc(synth_.get(), channel, 64, 0);  // Sustain.
+        fluid_synth_cc(synth_.get(), channel, 66, 0);  // Sostenuto.
+        fluid_synth_pitch_bend(synth_.get(), channel, 8192);
+    }
+    held_.reset();
+    sustain_.reset();
+    parser_.reset();
+}
+
+void Engine::releaseAll() {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    releaseControls();
+    fluid_synth_all_notes_off(synth_.get(), -1);
+}
+
+void Engine::panic() {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    releaseControls();
+    fluid_synth_all_sounds_off(synth_.get(), -1);
+}
+
+void Engine::render(float* out, int frames) noexcept {
+    if (fluid_synth_write_float(synth_.get(), frames, out, 0, 2, out, 1, 2) != FLUID_OK) {
+        std::fill(out, out + frames * 2, 0.0f);
+        renderErrors_.fetch_add(1, std::memory_order_relaxed);
+        return;  // Los frames no avanzan: el supervisor lo verá como falla.
+    }
+    float left = 0.0f;
+    float right = 0.0f;
+    for (int i = 0; i < frames; ++i) {
+        left = std::max(left, std::fabs(out[2 * i]));
+        right = std::max(right, std::fabs(out[2 * i + 1]));
+    }
+    raisePeak(peakLeft_, left);
+    raisePeak(peakRight_, right);
+    framesRendered_.fetch_add(static_cast<uint64_t>(frames), std::memory_order_relaxed);
+}
+
+EngineStatus Engine::takeStatus() {
+    EngineStatus status;
+    {
+        std::lock_guard<std::mutex> lock(controlMutex_);
+        status.midiMessages = midiMessages_;
+        status.noteOns = noteOns_;
+        status.noteOffs = noteOffs_;
+        status.heldNotes = static_cast<int>(held_.count());
+        status.sustainDown = sustain_.any();
+        status.soundFontLoaded = soundFontId_ >= 0;
+        status.activeVoices = fluid_synth_get_active_voice_count(synth_.get());
+    }
+    status.framesRendered = framesRendered_.load(std::memory_order_relaxed);
+    status.renderErrors = renderErrors_.load(std::memory_order_relaxed);
+    status.peakLeft = peakLeft_.exchange(0.0f, std::memory_order_relaxed);
+    status.peakRight = peakRight_.exchange(0.0f, std::memory_order_relaxed);
+    return status;
+}
+
+}  // namespace livekeys
