@@ -2,7 +2,7 @@
 
 ## Entrada al proyecto
 
-Leer README.md, docs/architecture-v0.1.md, docs/decisions-and-status.md, docs/stage-diagnostics.md y docs/roadmap.md. La arquitectura v0.1 es el original del 18/11/2026; los requisitos posteriores y el estado quedan en los otros documentos. Ante contradicción explícita, conservar el original y registrar la decisión nueva con fecha y evidencia.
+Leer README.md, docs/why.md, docs/testing-architecture.md, docs/architecture-v0.1.md, docs/decisions-and-status.md, docs/stage-diagnostics.md y docs/roadmap.md. La arquitectura v0.1 es el original del 18/11/2026; los requisitos posteriores y el estado quedan en los otros documentos. Ante contradicción explícita, conservar el original y registrar la decisión nueva con fecha y evidencia.
 
 ## Método
 

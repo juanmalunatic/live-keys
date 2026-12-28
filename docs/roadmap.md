@@ -1,43 +1,51 @@
 # Roadmap de implementación y aceptación
 
-Estado al 2026-12-27. Hitos sin fechas prometidas. Cada fase tiene una condición verificable para pasar a la siguiente.
+Estado al 2026-12-27. Hitos sin fechas prometidas. Cada fase tiene una condición verificable para pasar a la siguiente. Niveles L0, L1 y L2 definidos en [testing-architecture.md](testing-architecture.md).
 
-## M0 — primera APK / prueba de realidad (siguiente)
+## M0 — núcleo propio comprobable (siguiente)
 
-- [ ] Obtener y revisar el ejemplo **Android MIDI Synth**, licencia, dependencias y build reproducible. Fijar commit, JDK/Gradle, SDK, NDK, ABI y versiones FluidSynth/Oboe que realmente se usen. Si el ejemplo no compila, documentar el error y la corrección mínima; decidir alternativa solo con evidencia.
-- [ ] Compilar una APK debug para ARM64; documentar comando y ruta real. Instalar en un teléfono real mediante ADB.
-- [ ] Cargar un SF2 local autorizado; reproducir una nota con controlador MIDI cableado o, para separar fallas, con el teclado de prueba.
-- [ ] Comprobar Note On/Off, sustain, selección de programa, volumen y audio por salida real. Si falta hardware, registrar la limitación y no dar el hito por cerrado.
-- [ ] Capturar diagnóstico de ruta de audio, versión negociada, estado y XRuns cuando se expongan; no inferir medición extremo a extremo desde el buffer.
+**M0a, Windows (L0)**
+- [ ] Instalar JDK, SDK, NDK, CMake y emulador; fijar versiones de todo, incluidas FluidSynth y Oboe, y revisar licencias.
+- [ ] `core` mínimo: cargar SF2, Note On/Off, sustain, programa, volumen, medidor L/R.
+- [ ] SF2 de prueba generado por script. Pruebas que rendericen audio y verifiquen señal, silencio y ausencia de notas colgadas.
 
-**Salida:** APK reproducible y prueba audible registrada en teléfono real. No implementar todavía todas las escenas, controles, diseño elaborado ni un nuevo motor DSP.
+**M0b, emulador (L1)**
+- [ ] APK mínima con stream Oboe propio, AMidi, estado por tramo y tono de prueba.
+- [ ] MIDI virtual e inyección de fallas. Un comando ejecuta L0 y L1 sin intervención.
 
-## M1 — baseline y robustez
+**M0c, Galaxy A35 (L2)**
+- [ ] Instalar por ADB y tocar con un SF2 autorizado y salida real.
+- [ ] Probar teclado y Scarlett a la vez por OTG y hub TP-Link UH400, sin alimentación propia. Registrar desconexiones y comportamiento con y sin alimentación externa.
 
-- [ ] Medir mismo SF2, controlador, dispositivo, nivel, salida física y efectos equiparados contra SF2-4You/MIDILIVE.
-- [ ] Medir MIDI→audio analógico extremo a extremo con captura apropiada, distribución del jitter, XRuns/cortes, CPU/RAM, voces/pedal sostenido. Anotar método, muestra y condiciones; no confundir latencia de buffer con latencia real.
-- [ ] Probar estabilidad durante un ensayo sostenido y desconexiones; cero cortes en la prueba de aceptación, sin notas colgadas.
-- [ ] Validar controles de diagnóstico interno (MIDI, síntesis, ruta), prueba de audio independiente de MIDI y verificación externa según [stage-diagnostics.md](stage-diagnostics.md).
+**Salida:** suite desatendida reproducible y prueba audible registrada en el A35. Si falta hardware, registrar la limitación y no cerrar el hito.
 
-**Salida:** resultados comparables, límites conocidos y suficiente evidencia de estabilidad/latencia para continuar. Si el prototipo falla, medir cuello de botella y corregir de uno en uno. Comparar antes/después.
+## M1 — confiabilidad y baseline
 
-## M2 — ejecución en vivo
+- [ ] Supervisor, recuperación automática, reinicio de audio manual y caja negra exportable.
+- [ ] Fallas inyectadas en L1: cierre de stream, cambio de ruta, desconexión MIDI y paso a segundo plano. Repetir desconexiones físicas en L2.
+- [ ] Elegir y probar el indicador físico para las salidas de la interfaz, según [stage-diagnostics.md](stage-diagnostics.md).
+- [ ] Medir en el A35, con mismo SF2, controlador y salida, contra SF2-4You: latencia extremo a extremo, jitter, XRuns, CPU y RAM. Anotar método y condiciones.
+- [ ] Ensayo sostenido con cero cortes y sin notas colgadas.
 
-- [ ] Panel original con botones grandes de acceso directo a escenas, estado visible, volumen global y por parte, teclado virtual multitouch para explorar sonidos.
-- [ ] Escenas con bank/program, canales, splits/layers y niveles; mantener SF2 precargado.
-- [ ] Probar cambios rápidos mientras hay notas sostenidas y pedal; política de transición explícita, sin notas colgadas ni silencio inesperado.
-- [ ] Persistencia JSON local independiente del SF2, reinicio de app y recuperación, recuperación de ruta de audio.
-- [ ] Repetir baseline bajo carga de la UI; no aceptar regresión sin decisión explícita.
+**Salida:** cada tramo distinguible bajo falla simulada, con objetivo de ~10 s para aislarlo, y resultados comparables. Corregir cuellos de botella de uno en uno.
 
-## M3 — portabilidad y preparación para conciertos
+## M2 — escenas y portabilidad
 
-- [ ] Exportar/importar configuración de escenas y referencia al SF2; paquete local opcional si los derechos lo permiten.
-- [ ] Probar rig de ensayo y otro teléfono/ruta de audio; documentar checklist de montaje, contingencia y prueba de canales L/R.
-- [ ] Ensayo completo con el rig real y diagnóstico por tramo bajo fallos simulados.
-- [ ] Revisar licencias y atribución, estrategia de release y distribución solo cuando corresponda.
+- [ ] Botones grandes y renombrables, estado por tramo siempre visible, volumen global y por parte, teclado virtual multitouch.
+- [ ] Escenas con banco/programa, canales, splits/layers y niveles; SF2 precargado.
+- [ ] Formato JSON versionado, con exportar e importar desde la primera versión de escenas.
+- [ ] Política de transición explícita. Miles de cambios con notas sostenidas en L0/L1; repetir en L2.
+- [ ] Repetir baseline con la UI activa; no aceptar regresión sin decisión explícita.
+
+## M3 — preparación para conciertos
+
+- [ ] Validar en el Moto G32, el dispositivo más limitado, e importar allí las escenas del A35.
+- [ ] Checklist de montaje, contingencia y prueba de canales L/R.
+- [ ] Ensayo completo con el rig real y fallos simulados.
+- [ ] Revisar licencias, atribución y forma de distribución.
 
 Fuera de alcance inicial: DAW, grabación MIDI, editor de SF2, hosting plugins, DSP propio, cloud sync, efectos avanzados, compatibilidad multiplataforma y catálogo de muestras.
 
 ## Formato mínimo del registro de pruebas
 
-Fecha · commit · APK/build · teléfono/Android · controlador MIDI · SF2 (nombre local o hash si autorizado) · ruta de salida/audio negociada · benchmark/comparador · prueba · resultado medido · fallos/limitaciones · siguiente acción. Guardar evidencia reproducible sin subir material privado ni archivos con datos sensibles.
+Fecha · commit · APK/build · nivel (L0/L1/L2) · teléfono/Android o imagen de emulador · controlador MIDI · SF2 (nombre local o hash si autorizado) · ruta de salida/audio negociada · benchmark/comparador · prueba · resultado medido · fallos/limitaciones · siguiente acción. Guardar evidencia reproducible sin subir material privado ni archivos con datos sensibles.

@@ -13,7 +13,21 @@ Fecha de consolidación: 2026-12-27. Se diferencian decisiones históricas de va
 | 2026-12-03/04 | Falla de salida de audio en directo aun con cableado que había funcionado en ensayo; diagnóstico por tramo se volvió requisito fundamental. | Causa raíz no aislada; protocolo de diagnóstico pendiente de implementación y validación. |
 | 2026-12-27 | Documentación de Live Keys centralizada en este repositorio. | No hay APK ni código propio verificado. |
 
+## Decisiones del 2026-12-27 (prevalecen sobre lo anterior)
+
+| Decisión | Sustituye a | Motivo |
+|---|---|---|
+| La confiabilidad con cada tramo comprobable es el requisito crucial; escenas rápidas y exportación van después. | Diagnóstico como parte de "operación en directo". | Falla del 03/12 imposible de diagnosticar en vivo. Ver [why.md](why.md). |
+| Aplicación escrita desde cero, con FluidSynth y Oboe como bibliotecas. | Android MIDI Synth como primer experimento y StageKeysLive como alternativa. | Decisión del responsable: no depender de apps de terceros. Además, el repo de StageKeysLive devolvió 404 el 27/12. |
+| Stream Oboe propio en lugar del driver integrado de FluidSynth. | Arquitectura v0.1, §2 y §3. | El driver no expone la telemetría requerida. Ver [testing-architecture.md](testing-architecture.md). |
+| Compilar también para `x86_64`; la mayoría de las pruebas corre desatendida en Windows y emulador. | "Android ARM64" como única plataforma inicial. | Reducir el tiempo de iteración manual. |
+| Galaxy A35 (SM-A356E, Android 16) como teléfono de pruebas; Moto G32 se valida después. | "Dispositivos por confirmar". | Es el disponible para el responsable. |
+
+Hardware reportado: adaptador OTG, hub TP-Link UH400 **sin alimentación propia** y Focusrite Scarlett 2i2 de segunda generación alimentada por USB. La alimentación es un riesgo por probar, no la causa establecida de la falla del 03/12. La lectura de 38–39 ms citada abajo provino de OctanaSynth.
+
 ## Referencias de producto y técnicas
+
+Se conservan como antecedentes; su uso como base de código quedó descartado el 2026-12-27.
 
 - **[Android MIDI Synth](https://github.com/robsonsmartins/android-midi-synth)**: ejemplo de partida seleccionado en noviembre para validar un núcleo nativo de síntesis. Revisar el estado actual de su código, build y licencia al empezar; no dar por hecho que todas las dependencias coinciden con el stack deseado.
 - **[StageKeysLive](https://github.com/tutelopez/StageKeysLive)**: candidato de referencia para directo. Investigación del 10/11: Kotlin/Compose Multiplatform, C++/Oboe/FluidSynth, proyectos de concierto, snapshots de capas/canales, splits, volumen/pan y efectos. Se documentó licencia MIT; verificar el HEAD y su licencia antes de reutilizar código. En esa fecha no había APK publicada; nunca se verificó la compilación local. Instrucción histórica: JDK 21/25, SDK/NDK, `gradlew.bat assembleDebug`, salida `composeApp/build/outputs/apk/debug/composeApp-debug.apk`. No asumir vigencia de comandos sin verificar.
