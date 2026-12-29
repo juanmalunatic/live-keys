@@ -2,6 +2,15 @@
 
 Formato en [roadmap.md](roadmap.md#formato-mínimo-del-registro-de-pruebas). Lo más reciente arriba.
 
+## 2026-12-29 · A35, núcleos rápidos con 2 ráfagas
+
+APK de 335a9a5; mismo entorno y acordes que la prueba de abajo, 60 s. Único cambio: búfer de 4 a 2 ráfagas (192 muestras, 4 ms).
+
+- **Resultado:** 0 cortes (396 notas en el resumen por minuto), carga media de los picos 19 %, máxima 51 %, ninguna lectura de 80 % o más (123 lecturas). Latencia estimada por Android 5 ms; con 4 ráfagas, 9 ms.
+- **Decisión provisional:** quedarse con 2 ráfagas, el valor de fábrica de la app.
+- **Limitaciones:** una corrida, por el altavoz. Los últimos segundos no entraron en el resumen por minuto; no había avisos de cortes al leer el historial. Con la Scarlett la ráfaga y la latencia pueden ser otras.
+- **Siguiente:** ensayo más largo; después, equipo real.
+
 ## 2026-12-29 · A35, audio en los núcleos rápidos
 
 Mismo entorno, acordes, búfer (4 ráfagas) y duración que la prueba de abajo; único cambio: pedir los núcleos que no son los más lentos. L0 15/15 y L1 22/22 antes de instalar. Android lo concedió: `Cpus_allowed_list: 4-7`.
