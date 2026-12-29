@@ -1,9 +1,12 @@
 #include "audio_output.h"
 
-#include <sched.h>
 #include <time.h>
+#include <unistd.h>
 
 #include <algorithm>
+#include <fstream>
+#include <string>
+#include <vector>
 
 namespace livekeys {
 namespace {
@@ -19,6 +22,25 @@ uint64_t permille(int64_t used, int64_t available) {
     return static_cast<uint64_t>(std::clamp<int64_t>(used * 1000 / available, 0, 0xFFFF));
 }
 
+// Sirve para cualquier modelo: compara la frecuencia máxima de cada núcleo. Vacío si son iguales o no se puede leer.
+cpu_set_t findFastCores() {
+    cpu_set_t fast;
+    CPU_ZERO(&fast);
+    std::vector<long> speeds;
+    for (long core = 0, count = sysconf(_SC_NPROCESSORS_CONF); core < count && core < CPU_SETSIZE; ++core) {
+        long speed = 0;
+        std::ifstream("/sys/devices/system/cpu/cpu" + std::to_string(core) + "/cpufreq/cpuinfo_max_freq") >> speed;
+        if (speed <= 0) return fast;
+        speeds.push_back(speed);
+    }
+    if (speeds.empty()) return fast;
+    const long slowest = *std::min_element(speeds.begin(), speeds.end());
+    for (size_t core = 0; core < speeds.size(); ++core) {
+        if (speeds[core] > slowest) CPU_SET(core, &fast);
+    }
+    return fast;
+}
+
 }  // namespace
 
 bool AudioOutput::start(int sampleRate, int deviceId) {
@@ -29,6 +51,8 @@ bool AudioOutput::start(int sampleRate, int deviceId) {
         return false;
     }
     engine_.outputStarting();
+    fastCores_ = findFastCores();
+    corePending_ = CPU_COUNT(&fastCores_) > 0;
     std::shared_ptr<oboe::AudioStream> stream;
     oboe::AudioStreamBuilder builder;
     builder.setDirection(oboe::Direction::Output)
@@ -77,6 +101,10 @@ void AudioOutput::stop() {
 }
 
 oboe::DataCallbackResult AudioOutput::onAudioReady(oboe::AudioStream* stream, void* data, int32_t frames) {
+    // Una vez por stream. Si Android no lo permite, el audio sigue en los núcleos que él elija.
+    if (corePending_.exchange(false, std::memory_order_acquire)) {
+        sched_setaffinity(0, sizeof(fastCores_), &fastCores_);
+    }
     const int64_t start = nanos(CLOCK_MONOTONIC);
     const int64_t cpuStart = nanos(CLOCK_THREAD_CPUTIME_ID);
     engine_.render(static_cast<float*>(data), frames);

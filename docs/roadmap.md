@@ -39,7 +39,7 @@ Fuera de alcance: DAW, grabación MIDI, editor de SF2, plugins, DSP propio, nube
 
 ## Sesión del A35
 
-Parte 1 hecha el 2026-12-29: números en [test-log.md](test-log.md); suena bien y USB "MIDI" funciona; se sigue con búfer de 4 ráfagas. Pendiente: causa de los picos de carga (hasta 141 %).
+Parte 1 hecha el 2026-12-29: números en [test-log.md](test-log.md); suena bien y USB "MIDI" funciona; se sigue con búfer de 4 ráfagas. Los picos de carga venían de los núcleos lentos; con los rápidos el máximo bajó de 115 % a 58 %.
 
 Punto de partida (2026-12-29), antes de esa prueba: L0 15/15 y L1 22/22 en verde. Nada probado en teléfono, con USB real ni con un SF2 real. La recuperación de la salida solo se probó simulando el aviso de Android en el emulador (0,2 s); con la Scarlett se suma lo que tarden ella y Android.
 

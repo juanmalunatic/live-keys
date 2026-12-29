@@ -2,6 +2,21 @@
 
 Formato en [roadmap.md](roadmap.md#formato-mínimo-del-registro-de-pruebas). Lo más reciente arriba.
 
+## 2026-12-29 · A35, audio en los núcleos rápidos
+
+Mismo entorno, acordes, búfer (4 ráfagas) y duración que la prueba de abajo; único cambio: pedir los núcleos que no son los más lentos. L0 15/15 y L1 22/22 antes de instalar. Android lo concedió: `Cpus_allowed_list: 4-7`.
+
+| Peor callback de cada medio segundo, tocando | Antes | Con núcleos rápidos |
+|---|---|---|
+| Lecturas | 81 | 80 |
+| Carga media | 55 % | 19 % |
+| Carga máxima | 115 % | 58 % |
+| Lecturas de 80 % o más | 11 | 0 |
+
+- **Cómo decide:** compara la frecuencia máxima de cada núcleo al abrir la salida, sin nada fijo por modelo. Si son iguales, no se pueden leer o Android no lo permite, no cambia nada.
+- **Limitaciones:** una corrida de 40 s por caso, por el altavoz y con la app en pantalla. Sin medir: batería, calor, uso largo, pantalla en segundo plano ni otro teléfono.
+- **Siguiente:** repetir con 2 ráfagas para ver si se recupera la latencia menor sin cortes.
+
 ## 2026-12-29 · A35, qué pasa en los picos de carga
 
 Mismo entorno y acordes, 4 ráfagas, USB MIDI, 40 s. APK debug con la medición de este mismo commit. L0 15/15 y L1 22/22 antes de instalar. Cada lectura es el peor callback de medio segundo: carga (tiempo total), cálculo (tiempo de CPU del hilo) y núcleo. Se activa con `adb shell setprop log.tag.LiveKeysLoad DEBUG` y se lee con `adb logcat -s LiveKeysLoad`.

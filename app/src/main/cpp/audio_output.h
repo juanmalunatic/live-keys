@@ -1,5 +1,6 @@
 #pragma once
 #include <oboe/Oboe.h>
+#include <sched.h>
 
 #include <atomic>
 #include <memory>
@@ -64,6 +65,9 @@ private:
     int bufferBursts_ = 2;
     // Un Load empaquetado, con wall en los bits altos: el mayor valor es el peor callback.
     std::atomic<uint64_t> load_[kReaders]{};
+    // Núcleos que no son los más lentos. Se calcula antes de abrir el stream; vacío: no se pide nada.
+    cpu_set_t fastCores_{};
+    std::atomic<bool> corePending_{false};  // El propio hilo de audio lo pide en su primer callback.
 };
 
 }  // namespace livekeys
