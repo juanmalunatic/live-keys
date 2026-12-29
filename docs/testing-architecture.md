@@ -90,3 +90,12 @@ pwsh tools/test-l0.ps1         # solo L0
 - Al matar `audioserver`, Android recreó el servidor y la salida siguió avanzando sin intervención de la app. Un teléfono con otra ruta de audio puede comportarse distinto.
 - Al detener la salida, la app lo mostró, y tocar el indicador la recuperó.
 - Sin probar: banco real grande, importar SF2 desde el selector, teléfono, USB, latencia y calidad de sonido.
+
+## Tocar sin un teclado MIDI
+
+`pwsh tools/keyboard.ps1` abre un teclado que se toca con el teclado del PC o el mouse y se elige a dónde envía:
+
+- **Emulador:** usa el teclado virtual de la app. Cada nota pasa por `adb`, así que no sirve para medir latencia.
+- **Teléfono:** conectado al PC por USB y en modo USB "MIDI", debería aparecer como salida MIDI de Windows. Pendiente de probar en el A35.
+
+En modo "MIDI" el PC es el anfitrión USB y el teléfono el dispositivo, al revés que en vivo. Prueba el MIDI por USB y la app en el teléfono real, pero no el hub, su alimentación, la Scarlett ni la detección de un teclado conectado al teléfono. Para eso hace falta un teclado real o un microcontrolador que se presente como dispositivo USB MIDI.

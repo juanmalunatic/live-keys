@@ -1,6 +1,7 @@
 package com.livekeys.app
 
 import android.content.Intent
+import android.media.midi.MidiDeviceInfo
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -98,6 +99,13 @@ class DeviceTest {
         NativeEngine.testNote(60, 100)
         waitFor("sonido") { it.peak > 0.01f }
         NativeEngine.testNote(60, 0)
+    }
+
+    @Test fun tecladoFisicoTienePrioridad() {
+        val keyboard = Session.midiRank(MidiDeviceInfo.TYPE_USB, hasUsbDevice = true)
+        val computer = Session.midiRank(MidiDeviceInfo.TYPE_USB, hasUsbDevice = false)
+        val virtual = Session.midiRank(MidiDeviceInfo.TYPE_VIRTUAL, hasUsbDevice = false)
+        assertTrue(keyboard < computer && computer < virtual)
     }
 
     @Test fun salidaSoloAlertaSiSeCortaOSePierdeLaInterfaz() {

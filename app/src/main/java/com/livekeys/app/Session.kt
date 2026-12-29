@@ -107,7 +107,13 @@ class Session private constructor(private val context: Context) {
     private fun connectMidi() {
         val manager = midiManager ?: return
         manager.registerDeviceCallback(object : MidiManager.DeviceCallback() {
-            override fun onDeviceAdded(info: MidiDeviceInfo) { if (midiInfo == null) open(info) }
+            override fun onDeviceAdded(info: MidiDeviceInfo) {
+                if (info.outputPortCount == 0) return
+                val current = midiInfo
+                if (current != null && rank(info) >= rank(current)) return
+                if (current != null) disconnect()
+                open(info)
+            }
             override fun onDeviceRemoved(info: MidiDeviceInfo) {
                 if (info.id != midiInfo?.id) return
                 disconnect()
@@ -117,10 +123,12 @@ class Session private constructor(private val context: Context) {
         pick(manager.devices)?.let(::open)
     }
 
-    /** Un teclado físico tiene prioridad sobre uno virtual. */
     private fun pick(devices: Array<MidiDeviceInfo>) = devices
         .filter { it.outputPortCount > 0 }
-        .minByOrNull { if (it.type == MidiDeviceInfo.TYPE_VIRTUAL) 1 else 0 }
+        .minByOrNull(::rank)
+
+    private fun rank(info: MidiDeviceInfo) =
+        midiRank(info.type, info.properties.containsKey(MidiDeviceInfo.PROPERTY_USB_DEVICE))
 
     private fun open(info: MidiDeviceInfo) {
         if (info.outputPortCount == 0) return
@@ -149,6 +157,17 @@ class Session private constructor(private val context: Context) {
 
     companion object {
         @Volatile private var instance: Session? = null
+
+        /**
+         * Prioridad de un dispositivo MIDI, menor primero: teclado conectado al teléfono, PC que usa
+         * el teléfono en modo USB "MIDI" (no trae dispositivo USB asociado), virtual.
+         */
+        fun midiRank(type: Int, hasUsbDevice: Boolean) = when {
+            type == MidiDeviceInfo.TYPE_VIRTUAL -> 2
+            type == MidiDeviceInfo.TYPE_USB && !hasUsbDevice -> 1
+            else -> 0
+        }
+
         /** Llamar desde el hilo principal. */
         fun get(context: Context): Session =
             instance ?: Session(context.applicationContext).also { instance = it }
