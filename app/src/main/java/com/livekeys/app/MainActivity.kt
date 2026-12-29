@@ -483,13 +483,13 @@ class MainActivity : Activity() {
         val imported = result.getOrElse {
             return@inBackground alert("No se importó nada", "El archivo no es válido: ${it.message}")
         }
-        AlertDialog.Builder(this).setTitle("Importar ${imported.size} canciones")
-            .setMessage("Reemplazan a las ${songs.songs.size} que tienes ahora: ${imported.joinToString { it.name }}.\n\n" +
+        AlertDialog.Builder(this).setTitle("¿Reemplazar tus canciones?")
+            .setMessage("Se borran: ${songs.songs.joinToString { it.name }}.\nQuedan: ${imported.joinToString { it.name }}.\n\n" +
                 "El archivo no incluye el banco SF2: este equipo debe tener el mismo.")
             .setPositiveButton("Reemplazar") { _, _ ->
                 songs.import(imported)
                 save()
-                session.log.add(HealthMonitor.APP, "${imported.size} canciones importadas")
+                session.log.add(HealthMonitor.APP, "canciones importadas: ${imported.size}")
                 selectTone(0)
             }
             .setNegativeButton("Cancelar", null).show()
