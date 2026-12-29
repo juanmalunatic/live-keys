@@ -2,6 +2,24 @@
 
 Formato en [roadmap.md](roadmap.md#formato-mínimo-del-registro-de-pruebas). Lo más reciente arriba.
 
+## 2026-12-29 · A35, 20 minutos seguidos
+
+APK de 335a9a5, KehoeKeys v1 (banco 0, programa 0), 2 ráfagas (192 muestras), altavoz, app en pantalla, cargando por USB. Acordes de 6 notas con pedal por USB MIDI, transpuestos entre -12 y +11 semitonos y con velocidad de 50 a 109.
+
+| Medida | Resultado |
+|---|---|
+| Notas | 9312 enviadas, 0 errores de envío |
+| Resúmenes por minuto | 21 bien, 0 con problemas; 0 cortes |
+| Carga máxima por minuto | entre 36 y 99 %; dos avisos de carga alta (92 % a las 19:25 y 99 % a las 19:30) |
+| Notas colgadas | ninguna: 0 voces al final |
+| Memoria | RSS de 254 a 175 MB; swap de 220 a 280 MB, estable desde el minuto 8 |
+| Temperatura de la batería | de 34,5 a 37,3 °C, todavía subiendo al terminar |
+| Estado térmico de Android | 0 hasta el minuto 16; 1 (leve) en el 20 |
+
+- **Picos restantes:** en el de 99 % el cálculo ocupó 88 %, ya en un núcleo rápido; en el de 92 %, 64 %. Causa sin aislar; el calor o la frecuencia del procesador son hipótesis.
+- **Limitaciones:** una corrida, cargando y sin pantalla en segundo plano. No prueba horas de uso ni la Scarlett.
+- **Siguiente:** equipo real; más adelante, un ensayo de más de una hora para ver si el calor se estabiliza.
+
 ## 2026-12-29 · A35, núcleos rápidos con 2 ráfagas
 
 APK de 335a9a5; mismo entorno y acordes que la prueba de abajo, 60 s. Único cambio: búfer de 4 a 2 ráfagas (192 muestras, 4 ms).
