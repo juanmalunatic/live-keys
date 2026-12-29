@@ -2,6 +2,16 @@
 
 Formato en [roadmap.md](roadmap.md#formato-mínimo-del-registro-de-pruebas). Lo más reciente arriba.
 
+## 2026-12-29 · A35, causa de los picos de carga (abierta)
+
+Mismo entorno y acordes, 4 ráfagas, USB MIDI, 30 s, con un monitor por ADB cada ~0,5 s sobre el hilo de audio. Commit 0f798a8, sin cambios de código.
+
+- **Esperas de memoria:** 0 fallos de página nuevos en el hilo de audio, con picos de carga de 114 % y 89 %. En esta corrida la memoria no los explica.
+- **Memoria comprimida:** el swap de la app subió de 137 a 357 MB durante la prueba y `VmLck` es 0: el banco no está fijado en RAM. Los acordes ya se habían tocado; una nota nueva, o tras mucho rato, podría tener que esperar. Sin probar.
+- **Procesador:** el hilo salta entre los núcleos 0-3 y 4-7 y su frecuencia varía entre 533 y 2400 MHz. Las muestras más cercanas a los dos picos cayeron en el núcleo 3; son dos casos, no una prueba.
+- **Compilación:** código nativo con -O2; no es una compilación sin optimizar.
+- **Siguiente:** medir en cada pico el tiempo de CPU frente al tiempo total, el núcleo y las voces, para separar cálculo lento de interrupciones.
+
 ## 2026-12-29 · A35, USB MIDI desde el PC
 
 Mismo entorno, banco, tono, salida y búfer (192) que la prueba de abajo; acordes parecidos, con otro ritmo. Notas enviadas por Windows al puerto "MIDI function", sin ADB mientras sonaban. ADB sigue activo en modo USB "MIDI".
