@@ -11,9 +11,11 @@ Mismo entorno, banco, tono, salida y búfer (192) que la prueba de abajo; acorde
 | Interrumpida, mientras el responsable revisaba las otras apps | 96 | 2 | 105 % | 4 ms |
 | Completa, después de esa pausa (1,3 GB disponibles) | 480 enviadas, 444 en el resumen | 0 | 117 % | 5 ms |
 
+- **Búfer de 4 ráfagas (384 muestras, 8 ms), mismo minuto:** 480 notas enviadas, 390 en el resumen; 0 cortes, carga máxima 141 %, latencia estimada 8 ms.
 - **Resultado:** los picos siguen sin ADB, así que ADB no los explica. Un callback puede pasar del 100 % sin corte si el búfer lo absorbe; el margen es escaso.
 - **Limitaciones:** una corrida por caso; la causa de los picos y de los 2 cortes no está aislada. Los últimos 5 s no entraron en el resumen por minuto; no hubo avisos de cortes en el historial leído al terminar.
-- **Siguiente:** repetir cambiando solo el búfer, de 2 a 4 ráfagas (8 ms).
+- **Decisión provisional:** seguir con 4 ráfagas por margen. No está demostrado que evite cortes: con 2 ráfagas la corrida completa tampoco tuvo. El búfer no baja la carga.
+- **Siguiente:** equipo real; la causa de los picos queda pendiente.
 
 ## 2026-12-29 · A35, teléfono solo
 
