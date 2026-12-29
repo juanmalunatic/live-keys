@@ -1,6 +1,6 @@
 # Arquitectura comprobable y pruebas desatendidas
 
-Fecha: 2026-12-27. Estado: L0 y L1 implementados y en verde; L2 (teléfono real) pendiente. Complementa la [arquitectura v0.1](architecture-v0.1.md) y la modifica donde se indica en [decisiones](decisions-and-status.md).
+Fecha: 2026-12-27. Estado: L0 y L1 implementados y en verde; L2 (teléfono real) pendiente; pasos en [Sesión del A35](roadmap.md#sesión-del-a35). Complementa la [arquitectura v0.1](architecture-v0.1.md) y la modifica donde se indica en [decisiones](decisions-and-status.md).
 
 ## Objetivo
 
