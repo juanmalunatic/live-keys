@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "livekeys/engine.h"
-#include "test_soundfont.h"
+#include "livekeys/demo_soundfont.h"
 
 using namespace livekeys;
 
@@ -36,9 +36,9 @@ struct Rig {
     Engine engine;
     std::string error;
 
-    Rig() {
+    explicit Rig(const EngineConfig& config = {}) : engine(config) {
         const std::string path = caseName + "_test.sf2";  // Uno por proceso: corren en paralelo.
-        CHECK(writeTestSoundFont(path));
+        CHECK(writeDemoSoundFont(path));
         CHECK(engine.loadSoundFont(path, error));
         CHECK(engine.selectProgram(0, 0, 0));
     }
@@ -237,11 +237,49 @@ void threads() {
     CHECK(r.engine.takeStatus().noteOffs == 20000);
 }
 
+void single_channel() {
+    EngineConfig config;
+    config.singleChannel = true;
+    Rig r(config);
+    r.midi({0xC5, 2, 0xB5, 0, 9});           // Programa y banco del teclado: se ignoran.
+    r.midi({0x95, 60, 100});                 // Canal 6: suena igual.
+    const EngineStatus s = r.after(0.2);
+    CHECK(s.midiMessages == 3 && s.heldNotes == 1);
+    CHECK(s.peakLeft > kAudible && s.peakRight > kAudible);  // Sigue el programa 0, centrado.
+    r.midi({0x85, 60, 0});
+    r.checkSilent();
+}
+
+void presets_and_volume() {
+    Rig r;
+    const std::vector<PresetInfo> list = r.engine.presets();
+    CHECK(list.size() == 6);
+    for (const PresetInfo& p : list) {
+        CHECK(r.engine.selectProgram(0, p.bank, p.program));
+        r.engine.testNote(0, 60, 100);
+        const EngineStatus s = r.after(0.2);
+        CHECK(s.peakLeft > kAudible || s.peakRight > kAudible);
+        CHECK(s.midiMessages == 0);
+        r.engine.testNote(0, 60, 0);
+        r.checkSilent();
+    }
+    r.engine.testNote(0, 60, 100);
+    const float loud = r.after(0.2).peakLeft;
+    r.engine.setChannelVolume(0, 40);
+    r.render(0.1);
+    const float quiet = r.after(0.2).peakLeft;
+    CHECK(quiet > kSilence && quiet < loud * 0.5f);
+    r.engine.setGain(0.0f);
+    r.render(0.1);
+    CHECK(r.after(0.2).peakLeft < kSilence);
+}
+
 const std::map<std::string, std::function<void()>> kCases = {
     {"parser", parser}, {"silence", silence}, {"note", note}, {"pitch", pitch},
     {"sustain", sustain}, {"stereo", stereo}, {"change_while_held", change_while_held},
     {"midi_disconnect", midi_disconnect}, {"panic", panic}, {"bad_soundfont", bad_soundfont},
     {"stress_changes", stress_changes}, {"threads", threads},
+    {"single_channel", single_channel}, {"presets_and_volume", presets_and_volume},
 };
 
 }  // namespace

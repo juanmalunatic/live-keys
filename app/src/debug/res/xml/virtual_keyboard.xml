@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<devices>
+    <device manufacturer="Live Keys" product="Teclado virtual" name="Teclado virtual">
+        <output-port name="notas" />
+    </device>
+</devices>

@@ -1,0 +1,46 @@
+#pragma once
+#include <oboe/Oboe.h>
+
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <string>
+
+#include "livekeys/engine.h"
+
+namespace livekeys {
+
+// Lo que el sistema concedió, no lo que se pidió.
+struct OutputStatus {
+    bool running = false;
+    int deviceId = 0;
+    int sampleRate = 0;
+    int framesPerBurst = 0;
+    int bufferFrames = 0;
+    int xruns = -1;  // -1: el dispositivo no lo informa.
+    bool lowLatency = false;
+    bool exclusive = false;
+    std::string error;
+};
+
+// Stream de salida propio. No se reabre solo: si se corta, lo informa.
+class AudioOutput : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
+public:
+    explicit AudioOutput(Engine& engine) : engine_(engine) {}
+    ~AudioOutput() override { stop(); }
+
+    bool start(int sampleRate);
+    void stop();
+    OutputStatus status();
+
+    oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override;
+    void onErrorAfterClose(oboe::AudioStream* stream, oboe::Result error) override;
+
+private:
+    Engine& engine_;
+    std::mutex mutex_;  // Nunca se toma en onAudioReady.
+    std::shared_ptr<oboe::AudioStream> stream_;
+    std::string error_;
+};
+
+}  // namespace livekeys

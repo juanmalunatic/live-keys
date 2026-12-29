@@ -45,6 +45,13 @@ Install-Archive 'Android cmdline-tools 17093898' `
     'https://dl.google.com/android/repository/commandlinetools-win-17093898_latest.zip' SHA1 `
     '967ec3b35648fec8bb5720e2745b04073767a1ce' "$Root\sdk-bootstrap"
 
+Install-Archive 'Oboe 1.11.2 (fuente)' `
+    'https://github.com/google/oboe/archive/refs/tags/1.11.2.tar.gz' SHA256 `
+    'fcd94c23221770dd720c458c0f49794c4adbb94568ccdf5aaa05a3bcb1e46bf6' "$Root\oboe"
+Install-Archive 'Gradle 9.9.4' `
+    'https://services.gradle.org/distributions/gradle-9.9.4-bin.zip' SHA256 `
+    'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b' "$Root\gradle"
+
 if ($SkipAndroid) { return }
 
 $env:JAVA_HOME = (Get-ChildItem "$Root\jdk" -Directory | Select-Object -First 1).FullName
@@ -58,3 +65,19 @@ foreach ($p in $packages) {
     if (-not (Test-Path (Join-Path $sdk $p))) { throw "No se instaló el paquete $p" }
 }
 Write-Host "ok   paquetes Android: $($packages -join ', ')"
+
+# avdmanager localiza el SDK por su propia ubicación.
+$tools = "$sdk\cmdline-tools\latest"
+if (-not (Test-Path $tools)) {
+    New-Item -ItemType Directory -Force "$sdk\cmdline-tools" | Out-Null
+    Copy-Item -Recurse "$Root\sdk-bootstrap\cmdline-tools" $tools
+}
+$env:ANDROID_HOME = $sdk
+$env:ANDROID_USER_HOME = "$Root\android-home"
+$env:ANDROID_AVD_HOME = "$Root\avd"
+New-Item -ItemType Directory -Force $env:ANDROID_USER_HOME, $env:ANDROID_AVD_HOME | Out-Null
+if (-not (Test-Path "$env:ANDROID_AVD_HOME\livekeys.avd")) {
+    'no' | & "$tools\bin\avdmanager.bat" create avd -n livekeys -k 'system-images;android-36;default;x86_64' -d pixel_6 | Out-Null
+    if (-not (Test-Path "$env:ANDROID_AVD_HOME\livekeys.avd")) { throw 'No se pudo crear el emulador' }
+}
+Write-Host 'ok   emulador livekeys'

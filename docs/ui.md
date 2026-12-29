@@ -1,0 +1,31 @@
+# Interfaz de directo
+
+Fecha: 2026-12-29. Punto de partida del responsable; se puede refinar.
+
+![Mockup v0](img/mockup-v0.png)
+
+## Decidido
+
+- Horizontal. Lo central es controlar el volumen y cambiar entre varios tonos o escenas **dentro de una misma canción**.
+- Selector de canción arriba, tonos en botones grandes, volumen a la izquierda, y Editar, Probar y Config a la derecha.
+- **El teclado en pantalla del mockup se reemplaza por el botón Probar**, que envía una nota con la escena actual. Responde rápido a "¿está saliendo audio con esta escena?".
+- El volumen de la pantalla principal es siempre el global. El volumen relativo de cada tono se ajusta en Editar.
+- Botones muy grandes: teléfonos chicos y uso en vivo. El refinamiento visual va al final.
+
+## Primera versión (2026-12-29)
+
+![App mínima en el emulador](img/app-m0b.png)
+
+Incluye las propuestas siguientes para poder evaluarlas en pantalla.
+
+## Propuesto, sin confirmar
+
+- Usar la franja del teclado para el estado por tramo (MIDI, sonido, salida) y el botón de pánico.
+- Probar muestra si se generó señal y por qué dispositivo sale (interfaz USB o altavoz). No confirma la salida física de la interfaz ni el PA.
+- Si la escena tiene splits, Probar toca una nota dentro del rango de cada parte.
+- El tono activo se distingue claramente de los demás.
+- El volumen se mueve arrastrando, no salta al tocar la barra.
+
+## Por definir
+
+- Cuántos tonos puede tener una canción y qué pasa si son más de cuatro.

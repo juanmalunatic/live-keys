@@ -6,13 +6,14 @@ Estado al 2026-12-27. Hitos sin fechas prometidas. Cada fase tiene una condició
 
 **M0a, Windows (L0)**
 - [x] Instalar JDK, SDK, NDK, CMake y emulador con versiones fijas (`tools/setup-windows.ps1`). FluidSynth 2.6.4.
-- [ ] Fijar la versión de Oboe y revisar licencias de dependencias.
+- [x] Fijar la versión de Oboe (1.11.2).
+- [ ] Revisar licencias de dependencias.
 - [x] `core` mínimo: cargar SF2, Note On/Off, sustain, programa, volumen, medidor L/R.
 - [x] SF2 de prueba generado por código propio. Pruebas que rendericen audio y verifiquen señal, silencio y ausencia de notas colgadas.
 
 **M0b, emulador (L1)**
-- [ ] APK mínima con stream Oboe propio, AMidi, estado por tramo y tono de prueba.
-- [ ] MIDI virtual e inyección de fallas. Un comando ejecuta L0 y L1 sin intervención.
+- [x] APK mínima con stream Oboe propio, AMidi, estado por tramo y tono de prueba.
+- [x] MIDI virtual e inyección de fallas. Un comando ejecuta L0 y L1 sin intervención.
 
 **M0c, Galaxy A35 (L2)**
 - [ ] Instalar por ADB y tocar con un SF2 autorizado y salida real.
@@ -32,7 +33,7 @@ Estado al 2026-12-27. Hitos sin fechas prometidas. Cada fase tiene una condició
 
 ## M2 — escenas y portabilidad
 
-- [ ] Botones grandes y renombrables, estado por tramo siempre visible, volumen global y por parte, teclado virtual multitouch.
+- [ ] Botones grandes y renombrables, estado por tramo siempre visible, volumen global y por parte. Botón Probar en lugar del teclado virtual, según [ui.md](ui.md).
 - [ ] Escenas con banco/programa, canales, splits/layers y niveles; SF2 precargado.
 - [ ] Formato JSON versionado, con exportar e importar desde la primera versión de escenas.
 - [ ] Política de transición explícita. Miles de cambios con notas sostenidas en L0/L1; repetir en L2.

@@ -6,6 +6,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <vector>
 
 #include "livekeys/midi_parser.h"
 
@@ -18,6 +19,15 @@ struct EngineConfig {
     double sampleRate = 48000.0;
     int polyphony = 128;
     float gain = 0.5f;
+    // Un solo teclado: todo entra por el canal 0 y se ignoran los cambios de
+    // programa y banco que envía el controlador; el tono lo elige la app.
+    bool singleChannel = false;
+};
+
+struct PresetInfo {
+    int bank;
+    int program;
+    std::string name;
 };
 
 // Evidencia observada en cada tramo que el núcleo puede ver.
@@ -56,7 +66,12 @@ public:
 
     void handleMidi(const uint8_t* bytes, size_t size);
     bool selectProgram(int channel, int bank, int program);
+    std::vector<PresetInfo> presets();
     void setGain(float gain);
+    // Volumen del canal, 0-127 (CC7).
+    void setChannelVolume(int channel, int volume);
+    // Nota de prueba. No cuenta como actividad MIDI: es evidencia de otro tramo.
+    void testNote(int channel, int key, int velocity);
 
     // Para una desconexión MIDI: suelta teclas y pedal; las colas terminan solas.
     void releaseAll();
@@ -70,7 +85,7 @@ public:
     EngineStatus takeStatus();
 
 private:
-    void dispatch(const MidiMessage& message);
+    void dispatch(MidiMessage message);
     void releaseControls();
 
     struct SettingsDeleter { void operator()(_fluid_hashtable_t* p) const; };
@@ -79,6 +94,7 @@ private:
     std::unique_ptr<_fluid_synth_t, SynthDeleter> synth_;
 
     // Serializa MIDI y controles. render() nunca lo toma.
+    const bool singleChannel_;
     std::mutex controlMutex_;
     MidiParser parser_;
     std::bitset<kChannels * 128> held_;

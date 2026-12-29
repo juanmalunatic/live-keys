@@ -1,0 +1,419 @@
+package com.livekeys.app
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.InputType
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+
+object Colors {
+    val BACKGROUND = Color.rgb(12, 16, 22)
+    val PANEL = Color.rgb(30, 40, 54)
+    val TRACK = Color.rgb(58, 74, 96)
+    val ACCENT = Color.rgb(74, 158, 230)
+    val ON_ACCENT = Color.rgb(8, 14, 22)
+    val TEXT = Color.rgb(235, 241, 248)
+    val OK = Color.rgb(46, 125, 72)
+    val WARNING = Color.rgb(166, 104, 10)
+    val ERROR = Color.rgb(183, 40, 40)
+}
+
+class MainActivity : Activity() {
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var session: Session
+    private lateinit var songs: Songs
+    private var activeTone = 0
+    private var loading = true
+
+    private lateinit var fader: VolumeFader
+    private lateinit var songButton: TextView
+    private lateinit var toneButtons: List<TextView>
+    private lateinit var midiCell: TextView
+    private lateinit var soundCell: TextView
+    private lateinit var outputCell: TextView
+
+    private var lastFrames = 0L
+    private var framesAdvancedAt = 0L
+    private var lastNotes = 0L
+    private var lastNoteAt = 0L
+    private var lastStatus: NativeEngine.Status? = null
+    /** Pico observado durante la prueba en curso; null si no hay ninguna. */
+    private var testPeak: Float? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        songs = Songs(this)
+        setContentView(buildLayout())
+        window.insetsController?.run {
+            hide(WindowInsets.Type.systemBars())
+            systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        session = Session.get(this)
+        session.onBankLoaded = ::bankLoaded
+        showSong()
+    }
+
+    override fun onDestroy() {
+        session.onBankLoaded = {}
+        super.onDestroy()
+    }
+
+    override fun onStart() { super.onStart(); handler.post(poll) }
+    override fun onStop() { handler.removeCallbacks(poll); songs.save(); super.onStop() }
+
+    // --- Pantalla
+
+    private fun buildLayout(): View {
+        fader = VolumeFader(this).apply {
+            value = songs.masterVolume
+            onChange = { songs.masterVolume = it; applyVolume() }
+            onRelease = { songs.save() }
+        }
+        songButton = button("", 26f, Colors.PANEL) { chooseSong() }.apply {
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        }
+        toneButtons = List(4) { index -> button("", 30f, Colors.PANEL) { selectTone(index) } }
+        midiCell = cell { chooseHelp() }
+        soundCell = cell { chooseHelp() }
+        outputCell = cell { chooseHelp() }
+
+        val center = column(
+            songButton to 1f,
+            row(toneButtons[0] to 1f, toneButtons[1] to 1f) to 1.9f,
+            row(toneButtons[2] to 1f, toneButtons[3] to 1f) to 1.9f,
+            row(midiCell to 1f, soundCell to 1f, outputCell to 1f) to 1f,
+        )
+        val right = column(
+            button("Editar", 20f, Colors.TRACK) { editTone() } to 1f,
+            button("Probar", 20f, Colors.ACCENT, Colors.ON_ACCENT) { test() } to 1f,
+            button("Config", 20f, Colors.TRACK) { config() } to 1f,
+            button("PÁNICO", 20f, Colors.ERROR) { NativeEngine.panic() } to 1f,
+        )
+        return row(fader to 1f, center to 7f, right to 1.5f).apply {
+            setBackgroundColor(Colors.BACKGROUND)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            // Evita la cámara y las esquinas curvas.
+            setOnApplyWindowInsetsListener { view, insets ->
+                val cutout = insets.displayCutout
+                view.setPadding(dp(8) + (cutout?.safeInsetLeft ?: 0), dp(8),
+                    dp(8) + (cutout?.safeInsetRight ?: 0), dp(8))
+                insets
+            }
+        }
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun shape(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(10).toFloat() }
+
+    private fun button(label: String, size: Float, color: Int, textColor: Int = Colors.TEXT, action: () -> Unit) =
+        TextView(this).apply {
+            text = label
+            textSize = size
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setTextColor(textColor)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = shape(color)
+            isClickable = true
+            setOnClickListener { action() }
+        }
+
+    private fun cell(action: () -> Unit) = button("", 14f, Colors.PANEL, action = action)
+
+    private fun row(vararg views: Pair<View, Float>) = linear(LinearLayout.HORIZONTAL, views)
+    private fun column(vararg views: Pair<View, Float>) = linear(LinearLayout.VERTICAL, views)
+    private fun linear(direction: Int, views: Array<out Pair<View, Float>>) = LinearLayout(this).apply {
+        orientation = direction
+        val horizontal = direction == LinearLayout.HORIZONTAL
+        for ((view, weight) in views) {
+            val fill = LinearLayout.LayoutParams.MATCH_PARENT
+            val params = LinearLayout.LayoutParams(if (horizontal) 0 else fill, if (horizontal) fill else 0, weight)
+            if (view !is LinearLayout) params.setMargins(dp(4), dp(4), dp(4), dp(4))
+            addView(view, params)
+        }
+    }
+
+    // --- Canciones y tonos
+
+    private fun showSong() {
+        songButton.text = "${songs.song.name}  ▾"
+        songButton.background = shape(Colors.PANEL)
+        toneButtons.forEachIndexed { i, view ->
+            val active = i == activeTone
+            view.text = songs.song.tones[i].name
+            view.background = shape(if (active) Colors.ACCENT else Colors.PANEL)
+            view.setTextColor(if (active) Colors.ON_ACCENT else Colors.TEXT)
+            view.isSelected = active
+        }
+    }
+
+    private fun selectTone(index: Int) {
+        activeTone = index
+        showSong()
+        if (loading) return // Se aplica al terminar la carga.
+        val tone = songs.song.tones[index]
+        if (!NativeEngine.selectTone(tone.bank, tone.program, tone.volume * 127 / 100)) {
+            toast("El banco no tiene el sonido de «${tone.name}». Elige otro en Editar.")
+        }
+    }
+
+    private fun applyVolume() {
+        // Curva cuadrática: se acerca más a cómo se percibe el volumen.
+        val level = songs.masterVolume / 100f
+        NativeEngine.setGain(level * level)
+    }
+
+    private fun bankLoaded() {
+        loading = false
+        applyVolume()
+        selectTone(activeTone)
+        session.bankError?.let { alert("No se cargó el banco", it) }
+    }
+
+    private fun chooseSong() {
+        val names = songs.songs.map { it.name } + "+ Nueva canción"
+        AlertDialog.Builder(this).setTitle("Canción").setItems(names.toTypedArray()) { _, i ->
+            if (i == songs.songs.size) songs.add("Canción ${i + 1}") else songs.current = i
+            songs.save()
+            selectTone(0)
+        }.show()
+    }
+
+    private fun editTone() {
+        if (loading) return
+        val tone = songs.song.tones[activeTone]
+        val songName = field(songs.song.name)
+        val toneName = field(tone.name)
+        val presets = NativeEngine.listPresets()
+        var preset = presets.find { it.bank == tone.bank && it.program == tone.program }
+        val volume = SeekBar(this).apply { max = 100; progress = tone.volume }
+        volume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) { listen(preset, value) }
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+        val presetButton = button(preset?.name ?: "Elegir sonido", 18f, Colors.TRACK) {}
+        presetButton.setOnClickListener {
+            AlertDialog.Builder(this).setTitle("Sonido del banco")
+                .setItems(presets.map { "${it.bank}:${it.program}  ${it.name}" }.toTypedArray()) { _, i ->
+                    preset = presets[i]
+                    presetButton.text = presets[i].name
+                    listen(preset, volume.progress)
+                }.show()
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            fun add(label: String, view: View) {
+                addView(TextView(context).apply { text = label })
+                addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
+            }
+            add("Canción", songName)
+            add("Nombre del tono", toneName)
+            add("Sonido", presetButton)
+            add("Volumen relativo del tono", volume)
+        }
+        AlertDialog.Builder(this).setTitle("Editar tono ${activeTone + 1}")
+            .setView(android.widget.ScrollView(this).apply { addView(content) })
+            .setPositiveButton("Guardar") { _, _ ->
+                songs.song.name = songName.text.toString().ifBlank { songs.song.name }
+                tone.name = toneName.text.toString().ifBlank { tone.name }
+                preset?.let { tone.bank = it.bank; tone.program = it.program }
+                tone.volume = volume.progress
+                songs.save()
+            }
+            .setNegativeButton("Cancelar", null)
+            .setOnDismissListener { selectTone(activeTone) } // Aplica lo guardado o deshace la escucha.
+            .show()
+    }
+
+    private fun listen(preset: NativeEngine.Preset?, volume: Int) {
+        if (preset != null) NativeEngine.selectTone(preset.bank, preset.program, volume * 127 / 100)
+    }
+
+    private fun field(value: String) = EditText(this).apply {
+        setText(value)
+        isSingleLine = true
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    }
+
+    // --- Prueba
+
+    private fun test() {
+        if (loading || testPeak != null) return
+        testPeak = 0f
+        NativeEngine.testNote(TEST_KEY, 90)
+        handler.postDelayed({ NativeEngine.testNote(TEST_KEY, 0) }, 500)
+        handler.postDelayed({
+            val peak = testPeak ?: 0f
+            testPeak = null
+            showVerdict(testVerdict(peak))
+        }, 700)
+    }
+
+    /** En la barra de la canción, para no tapar los tonos ni el estado. */
+    private fun showVerdict(text: String) {
+        songButton.text = text
+        songButton.background = shape(when (text.first()) {
+            '✅' -> Colors.OK
+            '⚠' -> Colors.WARNING
+            else -> Colors.ERROR
+        })
+        handler.removeCallbacks(clearVerdict)
+        handler.postDelayed(clearVerdict, 4000)
+    }
+
+    private val clearVerdict = Runnable { showSong() }
+
+    private fun testVerdict(peak: Float): String {
+        val status = lastStatus
+        return when {
+            status == null || !status.audioRunning -> "❌ La salida de audio está detenida"
+            frozen() -> "❌ La salida de audio no avanza"
+            peak < AUDIBLE && songs.masterVolume == 0 -> "❌ El volumen está en cero"
+            peak < AUDIBLE -> "❌ Este tono no generó sonido"
+            else -> {
+                val output = session.output(status.outputDeviceId)
+                val mark = if (output.kind == Session.Output.Kind.SPEAKER) "⚠️" else "✅"
+                "$mark Sonido generado. Sale por: ${output.name}"
+            }
+        }
+    }
+
+    // --- Estado por tramo
+
+    private val poll = object : Runnable {
+        override fun run() {
+            updateStatus()
+            handler.postDelayed(this, 100)
+        }
+    }
+
+    private fun frozen() = SystemClock.elapsedRealtime() - framesAdvancedAt > 500
+
+    private fun updateStatus() {
+        val now = SystemClock.elapsedRealtime()
+        val status = NativeEngine.takeStatus()
+        lastStatus = status
+        if (status == null) {
+            show(soundCell, "SONIDO\nCargando banco…", Colors.WARNING)
+            show(outputCell, "SALIDA\nEn pausa", Colors.WARNING)
+            return
+        }
+        if (status.framesRendered != lastFrames) { lastFrames = status.framesRendered; framesAdvancedAt = now }
+        if (status.noteOns != lastNotes) { lastNotes = status.noteOns; lastNoteAt = now }
+        testPeak = testPeak?.let { maxOf(it, status.peak) }
+
+        // Verde solo con evidencia del propio tramo.
+        val name = session.midiName
+        when {
+            name == null || !status.midiOpen -> show(midiCell, "MIDI\nSin teclado", Colors.ERROR)
+            lastNoteAt == 0L -> show(midiCell, "MIDI: toca una nota\n$name", Colors.WARNING)
+            else -> {
+                val seconds = (now - lastNoteAt) / 1000
+                val held = if (status.heldNotes > 0) "teclas: ${status.heldNotes}" else "última hace ${seconds}s"
+                show(midiCell, "MIDI ✓ $held\n$name", Colors.OK)
+            }
+        }
+        when {
+            !status.soundFontLoaded -> show(soundCell, "SONIDO\nSin banco", Colors.ERROR)
+            status.peak >= AUDIBLE -> show(soundCell, "SONIDO ✓\n${bar(status.peakLeft)} ${bar(status.peakRight)}", Colors.OK)
+            else -> show(soundCell, "SONIDO\nEn silencio", Colors.PANEL)
+        }
+        if (!status.audioRunning) {
+            show(outputCell, "SALIDA\nDetenida: toca para reiniciar", Colors.ERROR)
+        } else if (frozen()) {
+            show(outputCell, "SALIDA\nNo avanza: toca para reiniciar", Colors.ERROR)
+        } else {
+            val output = session.output(status.outputDeviceId)
+            when (output.kind) {
+                Session.Output.Kind.USB, Session.Output.Kind.OTHER -> show(outputCell, "SALIDA ✓\n${output.name}", Colors.OK)
+                else -> show(outputCell, "SALIDA\n${output.name}", Colors.WARNING)
+            }
+        }
+    }
+
+    private fun show(cell: TextView, text: String, color: Int) {
+        if (cell.text.toString() == text && cell.tag == color) return
+        cell.text = text
+        cell.tag = color
+        cell.background = shape(color)
+    }
+
+    private fun bar(peak: Float): String {
+        val filled = (peak.coerceIn(0f, 1f) * 6 + 0.5f).toInt()
+        return "▮".repeat(filled) + "▯".repeat(6 - filled)
+    }
+
+    /** Tocar un indicador muestra el detalle; si la salida cayó, la reinicia. */
+    private fun chooseHelp() {
+        val status = lastStatus ?: return
+        if (!status.audioRunning || frozen()) return session.restartAudio()
+        alert("Detalle", """
+            MIDI: ${session.midiName ?: "sin teclado"} · ${status.midiMessages} mensajes · ${status.heldNotes} notas pulsadas
+            Síntesis: ${status.activeVoices} voces · ${status.renderErrors} errores
+            Salida: ${session.output(status.outputDeviceId).name}
+            ${status.sampleRate} Hz · ráfaga ${status.framesPerBurst} · búfer ${status.bufferFrames}
+            Baja latencia: ${yes(status.lowLatency)} · Exclusivo: ${yes(status.exclusive)}
+            Cortes: ${if (status.xruns < 0) "no informado" else status.xruns}
+
+            La app no puede comprobar la salida física de la interfaz ni los cables.
+        """.trimIndent())
+    }
+
+    private fun yes(value: Boolean) = if (value) "sí" else "no"
+
+    private fun config() {
+        AlertDialog.Builder(this).setTitle("Config")
+            .setItems(arrayOf("Elegir banco SF2", "Reiniciar salida de audio", "Detalle técnico")) { _, i ->
+                when (i) {
+                    0 -> startActivityForResult(
+                        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_BANK)
+                    1 -> session.restartAudio()
+                    2 -> chooseHelp()
+                }
+            }.show()
+    }
+
+    @Deprecated("Suficiente aquí; evita añadir AndroidX.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val uri = data?.data
+        if (requestCode == PICK_BANK && resultCode == RESULT_OK && uri != null) {
+            loading = true
+            session.loadBank(uri)
+        }
+    }
+
+    private fun alert(title: String, message: String) {
+        AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK", null).show()
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+
+    private companion object {
+        const val PICK_BANK = 1
+        const val TEST_KEY = 60
+        const val AUDIBLE = 0.001f
+    }
+}

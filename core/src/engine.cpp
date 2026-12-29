@@ -23,7 +23,8 @@ void raisePeak(std::atomic<float>& peak, float value) noexcept {
 void Engine::SettingsDeleter::operator()(fluid_settings_t* p) const { delete_fluid_settings(p); }
 void Engine::SynthDeleter::operator()(fluid_synth_t* p) const { delete_fluid_synth(p); }
 
-Engine::Engine(const EngineConfig& config) : settings_(new_fluid_settings()) {
+Engine::Engine(const EngineConfig& config) 
+    : settings_(new_fluid_settings()), singleChannel_(config.singleChannel) {
     if (!settings_) throw std::runtime_error("FluidSynth: no se pudo crear la configuración");
     fluid_settings_t* s = settings_.get();
     fluid_settings_setnum(s, "synth.sample-rate", config.sampleRate);
@@ -73,11 +74,16 @@ void Engine::handleMidi(const uint8_t* bytes, size_t size) {
     }
 }
 
-void Engine::dispatch(const MidiMessage& m) {
+void Engine::dispatch(MidiMessage m) {
+    ++midiMessages_;
+    if (singleChannel_) {
+        m.status = m.type();
+        const bool bankSelect = m.type() == 0xB0 && (m.data1 == 0 || m.data1 == 32);
+        if (m.type() == 0xC0 || bankSelect) return;
+    }
     fluid_synth_t* synth = synth_.get();
     const int channel = m.channel();
     const size_t note = static_cast<size_t>(channel) * 128 + m.data1;
-    ++midiMessages_;
 
     switch (m.type()) {
         case 0x90:
@@ -122,6 +128,30 @@ bool Engine::selectProgram(int channel, int bank, int program) {
     std::lock_guard<std::mutex> lock(controlMutex_);
     if (soundFontId_ < 0) return false;
     return fluid_synth_program_select(synth_.get(), channel, soundFontId_, bank, program) == FLUID_OK;
+}
+
+std::vector<PresetInfo> Engine::presets() {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    std::vector<PresetInfo> result;
+    fluid_sfont_t* font = soundFontId_ < 0 ? nullptr : fluid_synth_get_sfont_by_id(synth_.get(), soundFontId_);
+    if (!font) return result;
+    fluid_sfont_iteration_start(font);
+    while (fluid_preset_t* p = fluid_sfont_iteration_next(font)) {
+        const char* name = fluid_preset_get_name(p);
+        result.push_back({fluid_preset_get_banknum(p), fluid_preset_get_num(p), name ? name : ""});
+    }
+    return result;
+}
+
+void Engine::setChannelVolume(int channel, int volume) {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    fluid_synth_cc(synth_.get(), channel, 7, std::clamp(volume, 0, 127));
+}
+
+void Engine::testNote(int channel, int key, int velocity) {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    if (velocity > 0) fluid_synth_noteon(synth_.get(), channel, key, velocity);
+    else fluid_synth_noteoff(synth_.get(), channel, key);
 }
 
 void Engine::setGain(float gain) {

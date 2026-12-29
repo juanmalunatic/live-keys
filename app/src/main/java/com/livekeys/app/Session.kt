@@ -1,0 +1,145 @@
+package com.livekeys.app
+
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.midi.MidiDevice
+import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import java.io.File
+import java.util.concurrent.Executors
+
+/** Motor, salida de audio y teclado. Vive lo que vive el proceso, no la pantalla. */
+class Session private constructor(private val context: Context) {
+    private val main = Handler(Looper.getMainLooper())
+    private val loader = Executors.newSingleThreadExecutor()
+    private val audioManager = context.getSystemService(AudioManager::class.java)
+    private val midiManager: MidiManager? = context.getSystemService(MidiManager::class.java)
+    private var midiDevice: MidiDevice? = null
+    private var midiInfo: MidiDeviceInfo? = null
+
+    val bankFile = File(context.filesDir, "banco.sf2")
+    var midiName: String? = null
+        private set
+    var bankError: String? = null
+        private set
+    /** Se llama en el hilo principal cada vez que termina una carga. */
+    var onBankLoaded: () -> Unit = {}
+
+    init {
+        val rate = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000
+        NativeEngine.create(rate)
+        loadBank(null)
+        connectMidi()
+    }
+
+    /** Carga el banco guardado o, si `source` no es null, lo importa primero. */
+    fun loadBank(source: Uri?) = loader.execute {
+        val error = try {
+            if (source != null) import(source)
+            val usesBank = bankFile.exists()
+            val file = if (usesBank) bankFile else demoFile()
+            NativeEngine.loadSoundFont(file.path)
+        } catch (e: Exception) {
+            "No se pudo leer el archivo: ${e.message}"
+        }
+        main.post {
+            bankError = error
+            onBankLoaded()
+        }
+    }
+
+    private fun import(source: Uri) {
+        // Se copia aparte: si falla, el banco anterior queda intacto.
+        val temporary = File(context.filesDir, "banco.tmp")
+        try {
+            context.contentResolver.openInputStream(source)!!.use { input ->
+                temporary.outputStream().use { input.copyTo(it, 1 shl 20) }
+            }
+            NativeEngine.loadSoundFont(temporary.path)?.let { throw IllegalArgumentException(it) }
+            check(temporary.renameTo(bankFile)) { "no se pudo guardar el banco" }
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    private fun demoFile() = File(context.filesDir, "demo.sf2").also {
+        check(NativeEngine.writeDemoSoundFont(it.path)) { "no se pudo escribir el banco de prueba" }
+    }
+
+    fun restartAudio() = loader.execute { NativeEngine.startAudio() }
+
+    /** Nombre y tipo del dispositivo por el que Android dice que sale el audio. */
+    fun output(deviceId: Int): Output {
+        val device = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).find { it.id == deviceId }
+        return when (device?.type) {
+            null -> Output("Salida desconocida", Output.Kind.UNKNOWN)
+            AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY ->
+                Output("USB: ${device.productName}", Output.Kind.USB)
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> Output("Altavoz del teléfono", Output.Kind.SPEAKER)
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET ->
+                Output("Auriculares", Output.Kind.OTHER)
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET ->
+                Output("Bluetooth: ${device.productName}", Output.Kind.OTHER)
+            else -> Output(device.productName.toString(), Output.Kind.OTHER)
+        }
+    }
+
+    class Output(val name: String, val kind: Kind) {
+        enum class Kind { USB, SPEAKER, OTHER, UNKNOWN }
+    }
+
+    @Suppress("DEPRECATION") // La variante nueva exige API 33; el mínimo es 29.
+    private fun connectMidi() {
+        val manager = midiManager ?: return
+        manager.registerDeviceCallback(object : MidiManager.DeviceCallback() {
+            override fun onDeviceAdded(info: MidiDeviceInfo) { if (midiInfo == null) open(info) }
+            override fun onDeviceRemoved(info: MidiDeviceInfo) {
+                if (info.id != midiInfo?.id) return
+                disconnect()
+                pick(manager.devices)?.let(::open)
+            }
+        }, main)
+        pick(manager.devices)?.let(::open)
+    }
+
+    /** Un teclado físico tiene prioridad sobre uno virtual. */
+    private fun pick(devices: Array<MidiDeviceInfo>) = devices
+        .filter { it.outputPortCount > 0 }
+        .minByOrNull { if (it.type == MidiDeviceInfo.TYPE_VIRTUAL) 1 else 0 }
+
+    private fun open(info: MidiDeviceInfo) {
+        if (info.outputPortCount == 0) return
+        midiInfo = info
+        midiManager!!.openDevice(info, { device ->
+            if (device == null || info.id != midiInfo?.id) {
+                device?.close()
+                if (info.id == midiInfo?.id) midiInfo = null
+            } else if (NativeEngine.openMidi(device, 0)) {
+                midiDevice = device
+                midiName = info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "Teclado MIDI"
+            } else {
+                device.close()
+                midiInfo = null
+            }
+        }, main)
+    }
+
+    private fun disconnect() {
+        NativeEngine.closeMidi()
+        midiDevice?.close()
+        midiDevice = null
+        midiInfo = null
+        midiName = null
+    }
+
+    companion object {
+        @Volatile private var instance: Session? = null
+        /** Llamar desde el hilo principal. */
+        fun get(context: Context): Session =
+            instance ?: Session(context.applicationContext).also { instance = it }
+    }
+}
