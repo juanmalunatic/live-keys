@@ -45,7 +45,13 @@ public:
     Playback playback();
     // Peor callback desde la lectura anterior del mismo lector: tiempo usado / disponible. Cerca de 1 hay cortes.
     enum Reader { kScreen, kLog, kReaders };
-    float takeLoad(Reader reader) { return load_[reader].exchange(0.0f, std::memory_order_relaxed); }
+    struct Load {
+        float wall = 0;  // Tiempo transcurrido / disponible.
+        float cpu = 0;   // Parte en que el hilo estuvo ejecutando. Si es mucho menor que wall, lo interrumpieron o esperó.
+        int frames = 0;
+        int core = 0;
+    };
+    Load takeLoad(Reader reader);
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override;
     void onErrorAfterClose(oboe::AudioStream* stream, oboe::Result error) override;
@@ -56,7 +62,8 @@ private:
     std::shared_ptr<oboe::AudioStream> stream_;
     std::string error_;
     int bufferBursts_ = 2;
-    std::atomic<float> load_[kReaders]{};
+    // Un Load empaquetado, con wall en los bits altos: el mayor valor es el peor callback.
+    std::atomic<uint64_t> load_[kReaders]{};
 };
 
 }  // namespace livekeys

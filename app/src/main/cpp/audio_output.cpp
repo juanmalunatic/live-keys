@@ -1,8 +1,25 @@
 #include "audio_output.h"
 
-#include <chrono>
+#include <sched.h>
+#include <time.h>
+
+#include <algorithm>
 
 namespace livekeys {
+namespace {
+
+int64_t nanos(clockid_t clock) {
+    timespec t{};
+    clock_gettime(clock, &t);
+    return t.tv_sec * 1000000000LL + t.tv_nsec;
+}
+
+// En milésimas, limitado a 16 bits.
+uint64_t permille(int64_t used, int64_t available) {
+    return static_cast<uint64_t>(std::clamp<int64_t>(used * 1000 / available, 0, 0xFFFF));
+}
+
+}  // namespace
 
 bool AudioOutput::start(int sampleRate, int deviceId) {
     stop();
@@ -60,16 +77,31 @@ void AudioOutput::stop() {
 }
 
 oboe::DataCallbackResult AudioOutput::onAudioReady(oboe::AudioStream* stream, void* data, int32_t frames) {
-    const auto start = std::chrono::steady_clock::now();
+    const int64_t start = nanos(CLOCK_MONOTONIC);
+    const int64_t cpuStart = nanos(CLOCK_THREAD_CPUTIME_ID);
     engine_.render(static_cast<float*>(data), frames);
-    const std::chrono::duration<float> used = std::chrono::steady_clock::now() - start;
-    const float load = used.count() * static_cast<float>(stream->getSampleRate()) / static_cast<float>(frames);
+    const int64_t cpuUsed = nanos(CLOCK_THREAD_CPUTIME_ID) - cpuStart;
+    const int64_t used = nanos(CLOCK_MONOTONIC) - start;
+    const int64_t available = std::max<int64_t>(1, frames * 1000000000LL / stream->getSampleRate());
+    const uint64_t load = permille(used, available) << 48 | permille(cpuUsed, available) << 32 |
+                          static_cast<uint64_t>(std::clamp(frames, 0, 0xFFFF)) << 16 |
+                          static_cast<uint64_t>(std::max(0, sched_getcpu()) & 0xFFFF);
     for (auto& slot : load_) {
-        float worst = slot.load(std::memory_order_relaxed);
+        uint64_t worst = slot.load(std::memory_order_relaxed);
         while (load > worst && !slot.compare_exchange_weak(worst, load, std::memory_order_relaxed)) {
         }
     }
     return oboe::DataCallbackResult::Continue;
+}
+
+AudioOutput::Load AudioOutput::takeLoad(Reader reader) {
+    const uint64_t v = load_[reader].exchange(0, std::memory_order_relaxed);
+    Load load;
+    load.wall = static_cast<float>(v >> 48) / 1000.0f;
+    load.cpu = static_cast<float>(v >> 32 & 0xFFFF) / 1000.0f;
+    load.frames = static_cast<int>(v >> 16 & 0xFFFF);
+    load.core = static_cast<int>(v & 0xFFFF);
+    return load;
 }
 
 void AudioOutput::onErrorAfterClose(oboe::AudioStream* stream, oboe::Result error) {

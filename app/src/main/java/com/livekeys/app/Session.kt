@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -154,7 +155,10 @@ class Session private constructor(private val context: Context) {
                 midiReading = if (midiName == null) null else s.midiOpen,
                 wanted = requestedOutput?.takeIf { s.audioRunning && it.id != s.outputDeviceId }?.name,
                 notes = s.noteOns, presented = s.presentedFrames, latencyMs = s.latencyMs,
+                loadDetail = s.loadDetail,
             ))
+            // Para medir: adb shell setprop log.tag.LiveKeysLoad DEBUG
+            if (Log.isLoggable(LOAD_TAG, Log.DEBUG)) Log.d(LOAD_TAG, "${(s.load * 100).toInt()} % · ${s.loadDetail}")
             recoverMidi(s)
         }
         main.postDelayed(::watch, WATCH_MS)
@@ -375,6 +379,7 @@ class Session private constructor(private val context: Context) {
 
     companion object {
         private const val WATCH_MS = 500L
+        private const val LOAD_TAG = "LiveKeysLoad"
         // Subclases USB de la clase audio.
         private const val AUDIO_STREAMING = 2
         private const val MIDI_STREAMING = 3

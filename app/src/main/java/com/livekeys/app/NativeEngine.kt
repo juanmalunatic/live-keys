@@ -52,6 +52,8 @@ object NativeEngine {
         /** Solo en statusForLog: muestras que Android dice haber entregado al dispositivo, o -1. */
         val presentedFrames = v[20].toLong()
         val latencyMs = v[21].toFloat()
+        /** Del mismo callback que `load`. Las voces son las de esta lectura, no las de ese instante. */
+        val loadDetail = "cálculo ${(v[22] * 100).toInt()} %, núcleo ${v[24].toInt()}, ${v[23].toInt()} muestras, $activeVoices voces"
         val peak get() = maxOf(peakLeft, peakRight)
     }
 

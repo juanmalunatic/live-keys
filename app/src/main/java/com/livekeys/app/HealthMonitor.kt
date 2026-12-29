@@ -13,6 +13,8 @@ class HealthMonitor(private val log: (link: String, message: String) -> Unit) {
         /** Muestras que Android dice haber entregado al dispositivo; -1 si no lo informa. */
         val presented: Long = -1,
         val latencyMs: Float = -1f,
+        /** Qué pasó en el peor callback. */
+        val loadDetail: String = "",
     )
 
     private var last: Reading? = null
@@ -77,7 +79,7 @@ class HealthMonitor(private val log: (link: String, message: String) -> Unit) {
         }
         if (!overloaded && r.load >= HIGH_LOAD) {
             overloaded = true
-            log(SOUND, "CARGA ALTA: ${(r.load * 100).toInt()} %")
+            log(SOUND, "CARGA ALTA: ${(r.load * 100).toInt()} %" + if (r.loadDetail.isEmpty()) "" else " (${r.loadDetail})")
         } else if (overloaded && r.load < NORMAL_LOAD) {
             overloaded = false
             log(SOUND, "carga normal")

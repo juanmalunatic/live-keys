@@ -111,6 +111,7 @@ JNI_METHOD(jdoubleArray, status)(JNIEnv* env, jobject, jboolean forLog) {
     const EngineStatus e = session->engine.takeStatus(!forLog);
     const OutputStatus o = session->audio.status();
     const AudioOutput::Playback p = forLog ? session->audio.playback() : AudioOutput::Playback{};
+    const AudioOutput::Load load = session->audio.takeLoad(forLog ? AudioOutput::kLog : AudioOutput::kScreen);
     const jdouble values[] = {
         static_cast<jdouble>(e.midiMessages), static_cast<jdouble>(e.noteOns),
         static_cast<jdouble>(e.heldNotes), e.sustainDown ? 1.0 : 0.0,
@@ -120,8 +121,8 @@ JNI_METHOD(jdoubleArray, status)(JNIEnv* env, jobject, jboolean forLog) {
         o.running ? 1.0 : 0.0, static_cast<jdouble>(o.deviceId), static_cast<jdouble>(o.sampleRate),
         static_cast<jdouble>(o.framesPerBurst), static_cast<jdouble>(o.bufferFrames),
         static_cast<jdouble>(o.xruns), o.lowLatency ? 1.0 : 0.0, o.exclusive ? 1.0 : 0.0,
-        session->audio.takeLoad(forLog ? AudioOutput::kLog : AudioOutput::kScreen),
-        static_cast<jdouble>(p.frames), p.latencyMs};
+        load.wall, static_cast<jdouble>(p.frames), p.latencyMs,
+        load.cpu, static_cast<jdouble>(load.frames), static_cast<jdouble>(load.core)};
     const jsize count = static_cast<jsize>(sizeof(values) / sizeof(values[0]));
     jdoubleArray result = env->NewDoubleArray(count);
     env->SetDoubleArrayRegion(result, 0, count, values);

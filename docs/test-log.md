@@ -2,6 +2,16 @@
 
 Formato en [roadmap.md](roadmap.md#formato-mínimo-del-registro-de-pruebas). Lo más reciente arriba.
 
+## 2026-12-29 · A35, qué pasa en los picos de carga
+
+Mismo entorno y acordes, 4 ráfagas, USB MIDI, 40 s. APK debug con la medición de este mismo commit. L0 15/15 y L1 22/22 antes de instalar. Cada lectura es el peor callback de medio segundo: carga (tiempo total), cálculo (tiempo de CPU del hilo) y núcleo. Se activa con `adb shell setprop log.tag.LiveKeysLoad DEBUG` y se lee con `adb logcat -s LiveKeysLoad`.
+
+- **Núcleo:** 80 de las 81 lecturas con más de 6 voces cayeron en los núcleos lentos (0-3).
+- **Cálculo lento:** hasta 99 % en un núcleo lento, sin interrupción (núcleo 3, 60 voces). La única lectura en un núcleo rápido marcó 16 %, con una sola muestra.
+- **Interrupciones o esperas:** en el núcleo 0 hubo picos de 102 a 107 % con solo 50 a 59 % de cálculo.
+- **Resultado:** se suman las dos cosas, y ambas aparecen en los núcleos lentos. Las voces son las de la lectura, no las del instante del pico. El resumen por minuto de esta corrida no se había escrito al leer; no hubo aviso de cortes.
+- **Siguiente:** probar un solo cambio, mantener el hilo de audio en los núcleos 4-7, y comparar con la misma medición.
+
 ## 2026-12-29 · A35, causa de los picos de carga (abierta)
 
 Mismo entorno y acordes, 4 ráfagas, USB MIDI, 30 s, con un monitor por ADB cada ~0,5 s sobre el hilo de audio. Commit 0f798a8, sin cambios de código.
