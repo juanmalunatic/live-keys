@@ -90,7 +90,7 @@ void Engine::dispatch(MidiMessage m) {
             if (m.data2 > 0) {
                 ++noteOns_;
                 held_.set(note);
-                if (outputActive_) fluid_synth_noteon(synth, channel, m.data1, m.data2);
+                fluid_synth_noteon(synth, channel, m.data1, m.data2);
                 break;
             }
             [[fallthrough]];  // Note On con velocidad 0 equivale a Note Off.
@@ -150,9 +150,8 @@ void Engine::setChannelVolume(int channel, int volume) {
 
 void Engine::testNote(int channel, int key, int velocity) {
     std::lock_guard<std::mutex> lock(controlMutex_);
-    if (velocity > 0) {
-        if (outputActive_) fluid_synth_noteon(synth_.get(), channel, key, velocity);
-    } else fluid_synth_noteoff(synth_.get(), channel, key);
+    if (velocity > 0) fluid_synth_noteon(synth_.get(), channel, key, velocity);
+    else fluid_synth_noteoff(synth_.get(), channel, key);
 }
 
 void Engine::setGain(float gain) {
@@ -183,17 +182,10 @@ void Engine::panic() {
     fluid_synth_all_sounds_off(synth_.get(), -1);
 }
 
-void Engine::outputStopped() {
-    std::lock_guard<std::mutex> lock(controlMutex_);
-    outputActive_ = false;
-}
-
 void Engine::outputStarting() {
     panic();
     float discarded[2 * 256];
-    render(discarded, 256);  // Aplica el silencio antes de que alguien escuche.
-    std::lock_guard<std::mutex> lock(controlMutex_);
-    outputActive_ = true;
+    render(discarded, 256);
 }
 
 void Engine::render(float* out, int frames) noexcept {

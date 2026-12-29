@@ -114,7 +114,6 @@ void output_lost() {
     Rig r;
     r.midi({0x90, 69, 100, 0xB0, 64, 127});
     r.render(0.1);
-    r.engine.outputStopped();
     // Se sigue tocando durante la caída, sin que nadie renderice.
     for (int i = 0; i < 50000; ++i) {
         const auto key = static_cast<uint8_t>(30 + i % 70);

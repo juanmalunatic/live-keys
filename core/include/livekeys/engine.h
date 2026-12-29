@@ -77,10 +77,8 @@ public:
     void releaseAll();
     // Silencio inmediato.
     void panic();
-    // Sin salida nadie llama a render() y las notas se acumularían hasta perder voces: se cuentan
-    // como recibidas, pero no suenan.
-    void outputStopped();
-    // Vuelve a aceptar notas, empezando en silencio. Llamar sin ningún render() en curso.
+    // Panic que se aplica ya: lo tocado mientras no había salida no suena de golpe al volver.
+    // Llamar sin ningún render() en curso.
     void outputStarting();
 
     // Escribe `frames` cuadros estéreo intercalados.
@@ -111,7 +109,6 @@ private:
 
     std::atomic<uint64_t> framesRendered_{0};
     std::atomic<uint64_t> renderErrors_{0};
-    bool outputActive_ = true;  // Protegido por controlMutex_.
     std::atomic<float> peakLeft_{0.0f};
     std::atomic<float> peakRight_{0.0f};
 };
