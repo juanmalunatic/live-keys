@@ -4,6 +4,22 @@ Estado al 2026-12-29. Orden según las metas de [why.md](why.md): primero confia
 
 Leyenda: 🖥️ se puede hacer sin teléfono · 📱 necesita el A35 · 🎹 necesita el equipo real.
 
+## Retomar aquí
+
+Actualizado el 2026-12-29. Rama `m0a-core`, con commits locales sin subir: no hacer push sin que el responsable lo pida.
+
+**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md).
+
+**Sigue, en este orden:**
+
+1. **Recorrido automático de SF2-4You y MIDILIVE** 📱. Plan en [app-survey.md](app-survey.md). Lo hace el agente, no el responsable. Antes de empezar, confirmar que el teléfono está libre y conectado.
+2. **Expresión y modulación pegadas** 🖥️: primer punto de [expression.md](expression.md). Si el teléfono no está disponible, empezar por aquí.
+3. **Equipo real** 🎹: punto 2 de "Ahora". El responsable no tiene piano a mano; preguntar por la Scarlett y el adaptador OTG.
+
+**Pendiente de respuesta:** qué controles tiene el teclado que se usa en vivo (rueda, perillas, entrada para pedal).
+
+**Forma de trabajo:** español, corto y simple; un paso a la vez; pocos tokens. Lo manual y rápido en el teléfono se le pide al responsable; lo repetitivo lo hace un script.
+
 ## Ya funciona (Windows y emulador, sin validar en teléfono)
 
 Núcleo con FluidSynth, salida Oboe propia y MIDI; canciones con 4 tonos; volumen global y por tono; Probar, PÁNICO y estado por tramo; búfer ajustable, carga del sinte y servicio en segundo plano; historial exportable con conexiones y resumen por minuto; salida elegible, que se recupera sola si se desconecta y nunca va a otra; canciones con respaldo, exportar e importar; teclado MIDI desde el PC; pruebas L0 y L1 con un comando.
@@ -22,7 +38,7 @@ Núcleo con FluidSynth, salida Oboe propia y MIDI; canciones con 4 tonos; volume
 4. **Ensayo largo** 🖥️ 📱. Horas tocando sin cortes, notas colgadas ni aumento de memoria. Primero desatendido en L1.
 5. **Interrupciones** 📱. Llamadas, notificaciones y otras apps con sonido durante el uso.
 6. **Cambio de canción sin abrir una lista** 🖥️. Anterior/siguiente u otra forma cómoda en vivo. Incluye definir qué pasa con más de 4 tonos.
-7. **Recorrido por SF2-4You y MIDILIVE** 📱. El responsable navega en su teléfono; un script guarda solo el texto de cada pantalla nueva, sin repetidas, fuera del repo. Se lee un resumen al final. Capturas solo si la app no deja leer el texto. Resultado: tabla de funciones para copiar, mejorar o descartar, incluidas las preguntas de [expression.md](expression.md). Falta preparar el script.
+7. **Recorrido por SF2-4You y MIDILIVE** 📱. Lo hace un script por ADB, no el responsable (cambio del 2026-12-29). Plan y reglas en [app-survey.md](app-survey.md). Resultado: tabla de funciones para copiar, mejorar o descartar, incluidas las preguntas de [expression.md](expression.md).
 8. **Splits, capas y transposición** 🖥️. Definir alcance con el punto 7. Preguntar antes si alguna canción actual usa dos sonidos a la vez o el teclado dividido: si es así, sube de prioridad.
 9. **Comparación con SF2-4You** 🎹. Latencia de extremo a extremo, jitter, cortes, CPU y RAM con el mismo SF2, controlador y salida. Anotar método y condiciones.
 

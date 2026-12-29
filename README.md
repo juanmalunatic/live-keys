@@ -28,6 +28,6 @@ Ruta prevista: Android Views + Kotlin mínimo → Android MIDI/AMidi → C++17/N
 
 ## Próxima tarea
 
-Ver "Ahora" en el [backlog](docs/roadmap.md). Abrir la app: `tools/run.ps1`. Pruebas: `tools/test.ps1`. La app se escribe desde cero; no se parte de otra aplicación.
+Ver "Retomar aquí" en el [backlog](docs/roadmap.md). Abrir la app: `tools/run.ps1`. Pruebas: `tools/test.ps1`. La app se escribe desde cero; no se parte de otra aplicación.
 
 Los SoundFonts personales, muestras, grabaciones, credenciales y binarios de terceros sin derechos de redistribución no forman parte de este repositorio. El banco KehoeKeys v1 se mantiene en su flujo de autoría separado. No se ha elegido licencia para el código propio; revisar licencias de dependencias y avisos antes de incorporar código externo o distribuir una APK.
