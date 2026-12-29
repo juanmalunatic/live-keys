@@ -1,5 +1,7 @@
 #include "audio_output.h"
 
+#include <chrono>
+
 namespace livekeys {
 
 bool AudioOutput::start(int sampleRate) {
@@ -22,8 +24,12 @@ bool AudioOutput::start(int sampleRate) {
 
     oboe::Result result = builder.openStream(stream);
     if (result == oboe::Result::OK) {
-        // Hipótesis inicial de la arquitectura v0.1: dos ráfagas.
-        stream->setBufferSizeInFrames(stream->getFramesPerBurst() * 2);
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            stream->setBufferSizeInFrames(stream->getFramesPerBurst() * bufferBursts_);
+        }
+        // Pide a Android que ajuste la CPU a la duración del callback, si el equipo lo admite.
+        stream->setPerformanceHintEnabled(true);
         result = stream->requestStart();
         if (result != oboe::Result::OK) stream->close();
     }
@@ -46,8 +52,14 @@ void AudioOutput::stop() {
     }
 }
 
-oboe::DataCallbackResult AudioOutput::onAudioReady(oboe::AudioStream*, void* data, int32_t frames) {
+oboe::DataCallbackResult AudioOutput::onAudioReady(oboe::AudioStream* stream, void* data, int32_t frames) {
+    const auto start = std::chrono::steady_clock::now();
     engine_.render(static_cast<float*>(data), frames);
+    const std::chrono::duration<float> used = std::chrono::steady_clock::now() - start;
+    const float load = used.count() * static_cast<float>(stream->getSampleRate()) / static_cast<float>(frames);
+    float worst = load_.load(std::memory_order_relaxed);
+    while (load > worst && !load_.compare_exchange_weak(worst, load, std::memory_order_relaxed)) {
+    }
     return oboe::DataCallbackResult::Continue;
 }
 
@@ -58,10 +70,17 @@ void AudioOutput::onErrorAfterClose(oboe::AudioStream* stream, oboe::Result erro
     stream_.reset();
 }
 
+void AudioOutput::setBufferBursts(int bursts) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    bufferBursts_ = bursts;
+    if (stream_) stream_->setBufferSizeInFrames(stream_->getFramesPerBurst() * bursts);
+}
+
 OutputStatus AudioOutput::status() {
     std::lock_guard<std::mutex> lock(mutex_);
     OutputStatus s;
     s.error = error_;
+    s.load = load_.exchange(0.0f, std::memory_order_relaxed);
     if (!stream_) return s;
     s.running = stream_->getState() == oboe::StreamState::Started ||
                 stream_->getState() == oboe::StreamState::Starting;

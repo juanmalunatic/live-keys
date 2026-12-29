@@ -1,5 +1,7 @@
 #include "midi_input.h"
 
+#include <sys/resource.h>
+
 #include <chrono>
 
 namespace livekeys {
@@ -28,6 +30,8 @@ void MidiInput::close() {
 }
 
 void MidiInput::run() {
+    // Prioridad de audio: por defecto hereda la de la pantalla. Si se niega, sigue igual.
+    setpriority(PRIO_PROCESS, 0, -19);
     uint8_t buffer[1024];
     while (running_) {
         int32_t opcode = 0;

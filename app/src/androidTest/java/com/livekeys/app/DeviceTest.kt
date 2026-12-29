@@ -1,8 +1,10 @@
 package com.livekeys.app
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.media.midi.MidiDeviceInfo
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -99,6 +101,38 @@ class DeviceTest {
         NativeEngine.testNote(60, 100)
         waitFor("sonido") { it.peak > 0.01f }
         NativeEngine.testNote(60, 0)
+    }
+
+    @Test fun buferSeAjustaSinCortarElAudio() {
+        val before = waitFor("audio") { it.audioRunning }
+        NativeEngine.setBufferBursts(4)
+        val after = waitFor("búfer nuevo") { it.bufferFrames == 4 * it.framesPerBurst }
+        assertTrue(after.framesRendered >= before.framesRendered)
+        NativeEngine.setBufferBursts(session.bufferBursts)
+        waitFor("carga medida") { it.load > 0f }
+    }
+
+    @Test fun tonoCambiaAlApoyarElDedoYLaAppQuedaProtegida() {
+        val previous = session.songs.activeTone
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        val target = (previous + 1) % 4
+        val name = session.songs.song.tones[target].name
+        val button = find(activity.window.decorView) { it is TextView && it.text.toString() == name }!!
+        val now = SystemClock.uptimeMillis()
+        instrumentation.runOnMainSync {
+            button.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 10f, 10f, 0))
+            assertEquals(target, session.songs.activeTone)
+            session.songs.activeTone = previous
+        }
+        val manager = activity.getSystemService(ActivityManager::class.java)
+        @Suppress("DEPRECATION") // Sigue informando los servicios propios.
+        val protectedNow = { manager.getRunningServices(10).any { it.service.className == PlaybackService::class.java.name && it.foreground } }
+        val end = SystemClock.elapsedRealtime() + 3000
+        while (!protectedNow() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(50)
+        assertTrue("Sin servicio en primer plano", protectedNow())
+        instrumentation.runOnMainSync { activity.finish() }
+        instrumentation.waitForIdleSync()
     }
 
     @Test fun tecladoFisicoTienePrioridad() {

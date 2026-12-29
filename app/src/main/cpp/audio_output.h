@@ -18,6 +18,8 @@ struct OutputStatus {
     int framesPerBurst = 0;
     int bufferFrames = 0;
     int xruns = -1;  // -1: el dispositivo no lo informa.
+    // Peor callback desde la lectura anterior: tiempo usado / tiempo disponible. Cerca de 1 hay cortes.
+    float load = 0.0f;
     bool lowLatency = false;
     bool exclusive = false;
     std::string error;
@@ -31,6 +33,9 @@ public:
 
     bool start(int sampleRate);
     void stop();
+    // Menos ráfagas: menos latencia y más riesgo de cortes. Se aplica sin detener el audio.
+    void setBufferBursts(int bursts);
+    // Reinicia `load`: un único lector.
     OutputStatus status();
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override;
@@ -41,6 +46,8 @@ private:
     std::mutex mutex_;  // Nunca se toma en onAudioReady.
     std::shared_ptr<oboe::AudioStream> stream_;
     std::string error_;
+    int bufferBursts_ = 2;
+    std::atomic<float> load_{0.0f};
 };
 
 }  // namespace livekeys

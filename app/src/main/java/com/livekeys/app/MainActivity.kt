@@ -15,6 +15,7 @@ import android.text.SpannableString
 import android.text.TextUtils
 import android.text.style.RelativeSizeSpan
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -24,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Locale
 
 object Colors {
     val BACKGROUND = Color.rgb(12, 16, 22)
@@ -56,6 +58,7 @@ class MainActivity : Activity() {
     private var lastNotes = 0L
     private var lastNoteAt = 0L
     private var lastStatus: NativeEngine.Status? = null
+    private var worstLoad = 0f
     /** Pico observado durante la prueba en curso; null si no hay ninguna. */
     private var testPeak: Float? = null
 
@@ -76,10 +79,15 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (session.onBankLoaded == ::bankLoaded) session.onBankLoaded = {} // La nueva ya pudo registrarse.
+        if (isFinishing) stopService(Intent(this, PlaybackService::class.java))
         super.onDestroy()
     }
 
-    override fun onStart() { super.onStart(); handler.post(poll) }
+    override fun onStart() {
+        super.onStart()
+        startForegroundService(Intent(this, PlaybackService::class.java))
+        handler.post(poll)
+    }
     override fun onStop() { handler.removeCallbacks(poll); songs.save(); super.onStop() }
 
     // --- Pantalla
@@ -93,7 +101,7 @@ class MainActivity : Activity() {
         songButton = button("", 26f, Colors.PANEL) { chooseSong() }.apply {
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
         }
-        toneButtons = List(4) { index -> button("", 30f, Colors.PANEL) { selectTone(index) } }
+        toneButtons = List(4) { index -> button("", 30f, Colors.PANEL) { selectTone(index) }.onPress() }
         testButton = button("Probar", 20f, Colors.ACCENT, Colors.ON_ACCENT) { test() }
         midiCell = cell { chooseHelp() }
         soundCell = cell { chooseHelp() }
@@ -109,7 +117,7 @@ class MainActivity : Activity() {
             button("Editar", 20f, Colors.TRACK) { editTone() } to 1f,
             testButton to 1f,
             button("Config", 20f, Colors.TRACK) { config() } to 1f,
-            button("PÁNICO", 20f, Colors.ERROR) { NativeEngine.panic() } to 1f,
+            button("PÁNICO", 20f, Colors.ERROR) { NativeEngine.panic() }.onPress() to 1f,
         )
         return row(fader to 1f, center to 7f, right to 1.5f).apply {
             setBackgroundColor(Colors.BACKGROUND)
@@ -140,8 +148,17 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(4), dp(10), dp(4))
             background = shape(color)
             isClickable = true
+            isSoundEffectsEnabled = false // El "tic" de Android saldría por la misma salida que la música.
             setOnClickListener { action() }
         }
+
+    /** Actúa al apoyar el dedo, no al levantarlo. Para lo que se usa tocando. */
+    private fun TextView.onPress() = apply {
+        setOnTouchListener { view, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) view.performClick()
+            true
+        }
+    }
 
     private fun cell(action: () -> Unit) = button("", 14f, Colors.PANEL, action = action).apply { maxLines = 3 }
 
@@ -173,9 +190,11 @@ class MainActivity : Activity() {
 
     private fun selectTone(index: Int) {
         songs.activeTone = index
+        if (!session.loading) applyTone(songs.song.tones[index]) // Si carga, se aplica al terminar.
         showSong()
-        if (session.loading) return // Se aplica al terminar la carga.
-        val tone = songs.song.tones[index]
+    }
+
+    private fun applyTone(tone: Tone) {
         if (!NativeEngine.selectTone(tone.bank, tone.program, tone.volume * 127 / 100)) {
             toast("El banco no tiene el sonido de «${tone.name}». Elige otro en Editar.")
         }
@@ -323,6 +342,7 @@ class MainActivity : Activity() {
         }
         if (status.framesRendered != lastFrames) { lastFrames = status.framesRendered; framesAdvancedAt = now }
         if (status.noteOns != lastNotes) { lastNotes = status.noteOns; lastNoteAt = now }
+        worstLoad = maxOf(worstLoad, status.load)
         testPeak = testPeak?.let { maxOf(it, status.peak) }
 
         // Verde solo con evidencia del propio tramo.
@@ -344,7 +364,8 @@ class MainActivity : Activity() {
         val output = session.outputMonitor.update(status.audioRunning && !frozen(), session.output(status.outputDeviceId))
         outputAlert = output.alert
         val color = if (output.alert == OutputMonitor.Alert.NONE) Colors.PANEL else Colors.ERROR
-        show(outputCell, "${output.title}\n${output.detail}", color)
+        val cuts = if (output.alert == OutputMonitor.Alert.NONE && status.xruns > 0) " · cortes: ${status.xruns}" else ""
+        show(outputCell, "${output.title}\n${output.detail}$cuts", color)
     }
 
     /** `text` es "título\ndetalle"; debajo va, en pequeño, el tramo de la cadena que vigila. */
@@ -381,7 +402,8 @@ class MainActivity : Activity() {
             MIDI: ${session.midiName ?: "sin teclado"} · ${status.midiMessages} mensajes · ${status.heldNotes} notas pulsadas
             Síntesis: ${status.activeVoices} voces · ${status.renderErrors} errores
             Salida: ${session.output(status.outputDeviceId).name}
-            ${status.sampleRate} Hz · ráfaga ${status.framesPerBurst} · búfer ${status.bufferFrames}
+            ${status.sampleRate} Hz · ráfaga ${status.framesPerBurst} · búfer ${status.bufferFrames} (${milliseconds(status, status.bufferFrames)} ms)
+            Carga máxima del sinte: ${percent(worstLoad)}
             Baja latencia: ${yes(status.lowLatency)} · Exclusivo: ${yes(status.exclusive)}
             Cortes: ${if (status.xruns < 0) "no informado" else status.xruns}
 
@@ -391,14 +413,29 @@ class MainActivity : Activity() {
 
     private fun yes(value: Boolean) = if (value) "sí" else "no"
 
+    private fun percent(value: Float) = "${(value * 100).toInt()} %"
+    private fun milliseconds(status: NativeEngine.Status, frames: Int) =
+        String.format(Locale.ROOT, "%.1f", frames * 1000f / status.sampleRate)
+
+    private fun chooseBuffer() {
+        val status = lastStatus?.takeIf { it.audioRunning } ?: return toast("No hay salida de audio activa.")
+        val labels = BUFFERS.map { "$it ráfagas · ${milliseconds(status, it * status.framesPerBurst)} ms" }
+        AlertDialog.Builder(this).setTitle("Búfer: menos es más rápido, más es más seguro")
+            .setSingleChoiceItems(labels.toTypedArray(), BUFFERS.indexOf(session.bufferBursts)) { _, i ->
+                session.bufferBursts = BUFFERS[i]
+            }
+            .setPositiveButton("OK", null).show()
+    }
+
     private fun config() {
         AlertDialog.Builder(this).setTitle("Config")
-            .setItems(arrayOf("Elegir banco SF2", "Reiniciar salida de audio", "Detalle técnico")) { _, i ->
+            .setItems(arrayOf("Elegir banco SF2", "Búfer de audio", "Reiniciar salida de audio", "Detalle técnico")) { _, i ->
                 when (i) {
                     0 -> startActivityForResult(
                         Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_BANK)
-                    1 -> session.restartAudio()
-                    2 -> chooseHelp()
+                    1 -> chooseBuffer()
+                    2 -> session.restartAudio()
+                    3 -> chooseHelp()
                 }
             }.show()
     }
@@ -421,5 +458,6 @@ class MainActivity : Activity() {
         const val PICK_BANK = 1
         const val TEST_KEY = 60
         const val AUDIBLE = 0.001f
+        val BUFFERS = listOf(1, 2, 3, 4, 6, 8)
     }
 }

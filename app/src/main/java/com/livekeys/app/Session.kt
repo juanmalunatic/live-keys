@@ -1,6 +1,7 @@
 package com.livekeys.app
 
 import android.content.Context
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.midi.MidiDevice
@@ -20,6 +21,9 @@ class Session private constructor(private val context: Context) {
     private val midiManager: MidiManager? = context.getSystemService(MidiManager::class.java)
     private var midiDevice: MidiDevice? = null
     private var midiInfo: MidiDeviceInfo? = null
+    // Propio de cada equipo: no va con las canciones.
+    private val settings = context.getSharedPreferences("equipo", Context.MODE_PRIVATE)
+    private var lastOutput: Pair<Int, Output>? = null
 
     val songs = Songs(context)
     val outputMonitor = OutputMonitor()
@@ -34,9 +38,21 @@ class Session private constructor(private val context: Context) {
     /** Se llama en el hilo principal cada vez que termina una carga. */
     var onBankLoaded: () -> Unit = {}
 
+    var bufferBursts = settings.getInt("rafagas", 2)
+        set(value) {
+            field = value
+            settings.edit().putInt("rafagas", value).apply()
+            NativeEngine.setBufferBursts(value)
+        }
+
     init {
         val rate = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000
         NativeEngine.create(rate)
+        NativeEngine.setBufferBursts(bufferBursts)
+        audioManager.registerAudioDeviceCallback(object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(devices: Array<AudioDeviceInfo>) { lastOutput = null }
+            override fun onAudioDevicesRemoved(devices: Array<AudioDeviceInfo>) { lastOutput = null }
+        }, main)
         loadBank(null)
         connectMidi()
     }
@@ -83,8 +99,13 @@ class Session private constructor(private val context: Context) {
 
     fun restartAudio() = loader.execute { NativeEngine.startAudio() }
 
-    /** Nombre y tipo del dispositivo por el que Android dice que sale el audio. */
+    /** Nombre y tipo del dispositivo por el que Android dice que sale el audio. Se consulta solo si cambia. */
     fun output(deviceId: Int): Output {
+        lastOutput?.let { (id, output) -> if (id == deviceId) return output }
+        return findOutput(deviceId).also { if (it.kind != Output.Kind.UNKNOWN) lastOutput = deviceId to it }
+    }
+
+    private fun findOutput(deviceId: Int): Output {
         val device = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).find { it.id == deviceId }
         return when (device?.type) {
             null -> Output("Salida desconocida", Output.Kind.UNKNOWN)

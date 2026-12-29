@@ -49,6 +49,7 @@ JNI_METHOD(void, create)(JNIEnv*, jobject, jint sampleRate) {
 
 JNI_METHOD(jboolean, startAudio)(JNIEnv*, jobject) { return session->audio.start(session->sampleRate); }
 JNI_METHOD(void, stopAudio)(JNIEnv*, jobject) { session->audio.stop(); }
+JNI_METHOD(void, setBufferBursts)(JNIEnv*, jobject, jint bursts) { session->audio.setBufferBursts(bursts); }
 
 // Devuelve null si cargó, o el motivo. Detiene el audio durante la carga y lo reinicia.
 JNI_METHOD(jstring, loadSoundFont)(JNIEnv* env, jobject, jstring path) {
@@ -112,7 +113,8 @@ JNI_METHOD(jdoubleArray, status)(JNIEnv* env, jobject) {
         static_cast<jdouble>(e.renderErrors), e.peakLeft, e.peakRight,
         o.running ? 1.0 : 0.0, static_cast<jdouble>(o.deviceId), static_cast<jdouble>(o.sampleRate),
         static_cast<jdouble>(o.framesPerBurst), static_cast<jdouble>(o.bufferFrames),
-        static_cast<jdouble>(o.xruns), o.lowLatency ? 1.0 : 0.0, o.exclusive ? 1.0 : 0.0};
+        static_cast<jdouble>(o.xruns), o.lowLatency ? 1.0 : 0.0, o.exclusive ? 1.0 : 0.0,
+        o.load};
     const jsize count = static_cast<jsize>(sizeof(values) / sizeof(values[0]));
     jdoubleArray result = env->NewDoubleArray(count);
     env->SetDoubleArrayRegion(result, 0, count, values);
