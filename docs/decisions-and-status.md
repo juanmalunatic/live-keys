@@ -12,6 +12,7 @@ Fecha de consolidación: 2026-12-27. Se diferencian decisiones históricas de va
 | 2026-11-27 | KehoeKeys v1: banco de 14 presets, audición y auditoría binaria en PC; configuración de escenas en SF2-4You. | Banco privado cerrado; configuración de 14 pads reportada por Codex. No equivale a pruebas físicas ni a Live Keys. |
 | 2026-12-03/04 | Falla de salida de audio en directo aun con cableado que había funcionado en ensayo; diagnóstico por tramo se volvió requisito fundamental. | Causa raíz no aislada; protocolo de diagnóstico pendiente de implementación y validación. |
 | 2026-12-27 | Documentación de Live Keys centralizada en este repositorio. | No hay APK ni código propio verificado. |
+| 2026-12-29 | App propia con núcleo, audio, MIDI y pantalla de directo, probada en Windows y emulador. | Falta validar en teléfono y equipo real. Sigue el [backlog](roadmap.md). |
 
 ## Decisiones del 2026-12-27 (prevalecen sobre lo anterior)
 

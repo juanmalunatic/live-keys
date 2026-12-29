@@ -13,6 +13,9 @@ Fecha: 2026-12-29. Punto de partida del responsable; se puede refinar.
 - Botones muy grandes: teléfonos chicos y uso en vivo. El refinamiento visual va al final.
 - La fila inferior muestra siempre lo que se puede comprobar, con el tramo que vigila cada recuadro: MIDI (🎹 → 📱), SONIDO (📱 → 🎛️) y ENVIANDO A (📱 → 🔌).
 - ENVIANDO A no lleva color mientras solo informa: la app sabe a qué dispositivo manda el audio, no si se oye. Se pone rojo si la salida se corta o si se pierde la interfaz USB que se estaba usando.
+- Tonos y PÁNICO actúan al apoyar el dedo, no al levantarlo. Los botones no hacen el sonido de toque de Android, que saldría por la misma salida que la música.
+- Config → Búfer de audio cambia la latencia sin cortar el sonido. Se guarda por equipo, no con las canciones. Los cortes aparecen en ENVIANDO A y la carga máxima del sinte en Detalle técnico.
+- Con la app en segundo plano, un servicio de audio evita que Android la congele o la cierre.
 
 ## Primera versión (2026-12-29)
 
@@ -30,6 +33,3 @@ Incluye las propuestas siguientes para poder evaluarlas en pantalla.
 ## Por definir
 
 - Cuántos tonos puede tener una canción y qué pasa si son más de cuatro.
-- Tonos y PÁNICO actúan al apoyar el dedo, no al levantarlo. Los botones no hacen el sonido de toque de Android, que saldría por la misma salida que la música.
-- Config → Búfer de audio cambia la latencia sin cortar el sonido. Se guarda por equipo, no con las canciones. Los cortes aparecen en ENVIANDO A y la carga máxima del sinte en Detalle técnico.
-- Con la app en segundo plano, un servicio de audio evita que Android la congele o la cierre.

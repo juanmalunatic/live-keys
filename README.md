@@ -22,11 +22,11 @@ Ruta prevista: Android Views + Kotlin mínimo → Android MIDI/AMidi → C++17/N
 - [Decisiones y estado actual](docs/decisions-and-status.md): investigaciones de apps existentes, antecedentes y relación con el banco KehoeKeys.
 - [Diagnóstico de escenario](docs/stage-diagnostics.md): requisito incorporado tras una falla real de salida de audio; delimita lo que la app puede y no puede comprobar.
 - [Interfaz de directo](docs/ui.md): mockup inicial y decisiones de pantalla.
-- [Roadmap y criterios de aceptación](docs/roadmap.md): trabajo incremental, primera APK y protocolo de pruebas.
+- [Backlog priorizado](docs/roadmap.md): qué sigue, por qué y cuándo se da por listo.
 - [AGENTS.md](AGENTS.md): reglas para agentes de código y metodología de auditoría.
 
 ## Próxima tarea
 
-M0c del [roadmap](docs/roadmap.md): instalar en el Galaxy A35 y tocar con el equipo real. Abrir la app: `tools/run.ps1`. Pruebas: `tools/test.ps1`. La app se escribe desde cero; no se parte de otra aplicación.
+Ver "Ahora" en el [backlog](docs/roadmap.md). Abrir la app: `tools/run.ps1`. Pruebas: `tools/test.ps1`. La app se escribe desde cero; no se parte de otra aplicación.
 
 Los SoundFonts personales, muestras, grabaciones, credenciales y binarios de terceros sin derechos de redistribución no forman parte de este repositorio. El banco KehoeKeys v1 se mantiene en su flujo de autoría separado. No se ha elegido licencia para el código propio; revisar licencias de dependencias y avisos antes de incorporar código externo o distribuir una APK.

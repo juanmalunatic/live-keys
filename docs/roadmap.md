@@ -1,52 +1,44 @@
-# Roadmap de implementación y aceptación
+# Backlog priorizado
 
-Estado al 2026-12-27. Hitos sin fechas prometidas. Cada fase tiene una condición verificable para pasar a la siguiente. Niveles L0, L1 y L2 definidos en [testing-architecture.md](testing-architecture.md).
+Estado al 2026-12-29. Orden según las metas de [why.md](why.md): primero confiabilidad, luego cambio rápido, luego exportar/importar. Sin fechas prometidas. Niveles L0, L1 y L2 definidos en [testing-architecture.md](testing-architecture.md).
 
-## M0 — núcleo propio comprobable (siguiente)
+Leyenda: 🖥️ se puede hacer sin teléfono · 📱 necesita el A35 · 🎹 necesita el equipo real.
 
-**M0a, Windows (L0)**
-- [x] Instalar JDK, SDK, NDK, CMake y emulador con versiones fijas (`tools/setup-windows.ps1`). FluidSynth 2.6.4.
-- [x] Fijar la versión de Oboe (1.11.2).
-- [ ] Revisar licencias de dependencias.
-- [x] `core` mínimo: cargar SF2, Note On/Off, sustain, programa, volumen, medidor L/R.
-- [x] SF2 de prueba generado por código propio. Pruebas que rendericen audio y verifiquen señal, silencio y ausencia de notas colgadas.
+## Ya funciona (Windows y emulador, sin validar en teléfono)
 
-**M0b, emulador (L1)**
-- [x] APK mínima con stream Oboe propio, AMidi, estado por tramo y tono de prueba.
-- [x] MIDI virtual e inyección de fallas. Un comando ejecuta L0 y L1 sin intervención.
+Núcleo con FluidSynth, salida Oboe propia y MIDI; canciones con 4 tonos; volumen global y por tono; Probar, PÁNICO y estado por tramo; búfer ajustable, carga del sinte y servicio en segundo plano; teclado MIDI desde el PC; pruebas L0 y L1 con un comando.
 
-**M0c, Galaxy A35 (L2)**
-- [ ] Instalar por ADB y tocar con un SF2 autorizado y salida real.
-- [ ] Probar teclado y Scarlett a la vez por OTG y hub TP-Link UH400, sin alimentación propia. Registrar desconexiones y comportamiento con y sin alimentación externa.
+## Ahora
 
-**Salida:** suite desatendida reproducible y prueba audible registrada en el A35. Si falta hardware, registrar la limitación y no cerrar el hito.
+1. **Que una falla deje rastro** 🖥️. Historial en el teléfono, exportable, con hora: teclado y salida conectados o perdidos, cortes, reinicios, errores y carga alta. Sin escribir desde el callback de audio.
+   *Listo cuando:* tras simular cada falla en L1, el historial dice qué tramo falló y cuándo.
+2. **No perder las canciones** 🖥️. Hoy, si `canciones.json` está dañado, la app empieza de cero y luego lo sobrescribe. Conservar copia del último archivo válido, avisar, y exportar/importar canciones en un archivo.
+   *Listo cuando:* un archivo dañado se recupera, y exportar, borrar e importar deja todo igual.
+3. **Primera prueba en el A35** 📱. Instalar, cargar un SF2 autorizado, tocar desde el PC por USB "MIDI". Registrar ráfaga, búfer, modo exclusivo, cortes y carga.
+   *Listo cuando:* hay prueba audible y números anotados. Hasta entonces no se optimiza más la latencia.
+4. **Equipo real** 🎹. Teclado y Scarlett por OTG y hub UH400, con y sin alimentación externa. Desconectar cada cable a propósito.
+   *Listo cuando:* la app señala el tramo correcto en ~10 s en cada caso.
 
-## M1 — confiabilidad y baseline
+## Después
 
-- [ ] Supervisor, recuperación automática, reinicio de audio manual y caja negra exportable.
-- [ ] Fallas inyectadas en L1: cierre de stream, cambio de ruta, desconexión MIDI y paso a segundo plano. Repetir desconexiones físicas en L2.
-- [ ] Elegir y probar el indicador físico para las salidas de la interfaz, según [stage-diagnostics.md](stage-diagnostics.md).
-- [ ] Medir en el A35, con mismo SF2, controlador y salida, contra SF2-4You: latencia extremo a extremo, jitter, XRuns, CPU y RAM. Anotar método y condiciones.
-- [ ] Ensayo sostenido con cero cortes y sin notas colgadas.
+5. **Decidir la recuperación de la salida** 🎹. Si vuelve la Scarlett, ¿la app reabre el audio sola o espera un toque? El motor nunca se recrea solo. Depende de lo que se vea en el punto 4.
+6. **Ensayo largo** 🖥️ 📱. Horas tocando sin cortes, notas colgadas ni aumento de memoria. Primero desatendido en L1.
+7. **Interrupciones** 📱. Llamadas, notificaciones y otras apps con sonido durante el uso.
+8. **Cambio de canción sin abrir una lista** 🖥️. Anterior/siguiente u otra forma cómoda en vivo. Incluye definir qué pasa con más de 4 tonos.
+9. **Recorrido por SF2-4You y MIDILIVE** 📱. El responsable navega en su teléfono; un script guarda solo el texto de cada pantalla nueva, sin repetidas, fuera del repo. Se lee un resumen al final. Capturas solo si la app no deja leer el texto. Resultado: tabla de funciones para copiar, mejorar o descartar. Falta preparar el script.
+10. **Splits, capas y transposición** 🖥️. Definir alcance con el punto 9.
+11. **Comparación con SF2-4You** 🎹. Latencia de extremo a extremo, jitter, cortes, CPU y RAM con el mismo SF2, controlador y salida. Anotar método y condiciones.
 
-**Salida:** cada tramo distinguible bajo falla simulada, con objetivo de ~10 s para aislarlo, y resultados comparables. Corregir cuellos de botella de uno en uno.
+## Antes de un concierto
 
-## M2 — escenas y portabilidad
+12. **Comprobar la salida física L/R de la Scarlett** 🎹, según [stage-diagnostics.md](stage-diagnostics.md).
+13. **Chequeo antes de tocar:** teclado, sonido, salida, cortes y batería; más lista de montaje y plan de contingencia.
+14. **Moto G32** 📱, el más limitado: importar allí las canciones del A35 y repetir las medidas.
+15. **Licencias** 🖥️: revisar dependencias y atribución antes de pasar la APK al compañero de banda.
+16. **Ensayo completo** 🎹 con fallas simuladas.
+17. **Refinamiento visual** 🖥️, al final.
 
-- [ ] Botones grandes y renombrables, estado por tramo siempre visible, volumen global y por parte. Botón Probar en lugar del teclado virtual, según [ui.md](ui.md).
-- [ ] Escenas con banco/programa, canales, splits/layers y niveles; SF2 precargado.
-- [ ] Formato JSON versionado, con exportar e importar desde la primera versión de escenas.
-- [ ] Política de transición explícita. Miles de cambios con notas sostenidas en L0/L1; repetir en L2.
-- [ ] Repetir baseline con la UI activa; no aceptar regresión sin decisión explícita.
-
-## M3 — preparación para conciertos
-
-- [ ] Validar en el Moto G32, el dispositivo más limitado, e importar allí las escenas del A35.
-- [ ] Checklist de montaje, contingencia y prueba de canales L/R.
-- [ ] Ensayo completo con el rig real y fallos simulados.
-- [ ] Revisar licencias, atribución y forma de distribución.
-
-Fuera de alcance inicial: DAW, grabación MIDI, editor de SF2, hosting plugins, DSP propio, cloud sync, efectos avanzados, compatibilidad multiplataforma y catálogo de muestras.
+Fuera de alcance: DAW, grabación MIDI, editor de SF2, plugins, DSP propio, nube, efectos avanzados, multiplataforma y catálogo de muestras.
 
 ## Formato mínimo del registro de pruebas
 
