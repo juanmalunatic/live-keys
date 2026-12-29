@@ -11,6 +11,7 @@ Fecha: 2026-12-29. Punto de partida del responsable; se puede refinar.
 - **El teclado en pantalla del mockup se reemplaza por el botón Probar**, que envía una nota con la escena actual. Responde rápido a "¿está saliendo audio con esta escena?".
 - El volumen de la pantalla principal es siempre el global. El volumen relativo de cada tono se ajusta en Editar.
 - Botones muy grandes: teléfonos chicos y uso en vivo. El refinamiento visual va al final.
+- La fila inferior muestra siempre lo que se puede comprobar, con el tramo que vigila cada recuadro: MIDI (🎹 → 📱), SONIDO (📱 → 🎛️) y SALIDA (🎛️ → 🔊).
 
 ## Primera versión (2026-12-29)
 
@@ -20,7 +21,6 @@ Incluye las propuestas siguientes para poder evaluarlas en pantalla.
 
 ## Propuesto, sin confirmar
 
-- Usar la franja del teclado para el estado por tramo (MIDI, sonido, salida) y el botón de pánico.
 - Probar muestra si se generó señal y por qué dispositivo sale (interfaz USB o altavoz). No confirma la salida física de la interfaz ni el PA.
 - Si la escena tiene splits, Probar toca una nota dentro del rango de cada parte.
 - El tono activo se distingue claramente de los demás.

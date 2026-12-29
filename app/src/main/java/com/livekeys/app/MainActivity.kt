@@ -11,7 +11,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
+import android.text.SpannableString
 import android.text.TextUtils
+import android.text.style.RelativeSizeSpan
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -99,7 +101,7 @@ class MainActivity : Activity() {
             songButton to 1f,
             row(toneButtons[0] to 1f, toneButtons[1] to 1f) to 1.9f,
             row(toneButtons[2] to 1f, toneButtons[3] to 1f) to 1.9f,
-            row(midiCell to 1f, soundCell to 1f, outputCell to 1f) to 1f,
+            row(midiCell to 1f, soundCell to 1f, outputCell to 1f) to 1.35f,
         )
         val right = column(
             button("Editar", 20f, Colors.TRACK) { editTone() } to 1f,
@@ -139,7 +141,7 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
         }
 
-    private fun cell(action: () -> Unit) = button("", 14f, Colors.PANEL, action = action)
+    private fun cell(action: () -> Unit) = button("", 14f, Colors.PANEL, action = action).apply { maxLines = 3 }
 
     private fun row(vararg views: Pair<View, Float>) = linear(LinearLayout.HORIZONTAL, views)
     private fun column(vararg views: Pair<View, Float>) = linear(LinearLayout.VERTICAL, views)
@@ -354,9 +356,18 @@ class MainActivity : Activity() {
         }
     }
 
+    /** `text` es "título\ndetalle"; debajo va, en pequeño, el tramo de la cadena que vigila. */
     private fun show(cell: TextView, text: String, color: Int) {
-        if (cell.text.toString() == text && cell.tag == color) return
-        cell.text = text
+        val chain = when (cell) {
+            midiCell -> "🎹 → 📱"
+            soundCell -> "📱 → 🎛️"
+            else -> "🎛️ → 🔊"
+        }
+        val full = "$text\n$chain"
+        if (cell.text.toString() == full && cell.tag == color) return
+        cell.text = SpannableString(full).apply {
+            setSpan(RelativeSizeSpan(0.9f), text.length + 1, full.length, 0)
+        }
         cell.tag = color
         cell.background = shape(color)
     }
