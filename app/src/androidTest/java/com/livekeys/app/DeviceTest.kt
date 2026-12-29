@@ -2,6 +2,9 @@ package com.livekeys.app
 
 import android.content.Intent
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -97,11 +100,21 @@ class DeviceTest {
         NativeEngine.testNote(60, 0)
     }
 
-    @Test fun pantallaAbre() {
+    @Test fun probarFuncionaAlVolverAEntrar() {
         val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val activity = instrumentation.startActivitySync(intent)
-        SystemClock.sleep(500)
-        instrumentation.runOnMainSync { activity.finish() }
-        instrumentation.waitForIdleSync()
+        repeat(2) { entry ->
+            val activity = instrumentation.startActivitySync(intent)
+            val button = find(activity.window.decorView) { it is TextView && it.text.toString() == "Probar" } as TextView
+            instrumentation.runOnMainSync { button.performClick() }
+            val end = SystemClock.elapsedRealtime() + 3000
+            while (!button.text.startsWith("✓") && SystemClock.elapsedRealtime() < end) SystemClock.sleep(50)
+            assertTrue("Entrada ${entry + 1}: Probar dice «${button.text}»", button.text.startsWith("✓"))
+            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
+        }
     }
+
+    private fun find(view: View, condition: (View) -> Boolean): View? =
+        if (condition(view)) view
+        else (view as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it), condition) } }
 }

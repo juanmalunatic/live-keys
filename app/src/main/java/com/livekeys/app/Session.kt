@@ -21,6 +21,10 @@ class Session private constructor(private val context: Context) {
     private var midiDevice: MidiDevice? = null
     private var midiInfo: MidiDeviceInfo? = null
 
+    val songs = Songs(context)
+    /** Se lee y cambia en el hilo principal. */
+    var loading = false
+        private set
     val bankFile = File(context.filesDir, "banco.sf2")
     var midiName: String? = null
         private set
@@ -37,7 +41,12 @@ class Session private constructor(private val context: Context) {
     }
 
     /** Carga el banco guardado o, si `source` no es null, lo importa primero. */
-    fun loadBank(source: Uri?) = loader.execute {
+    fun loadBank(source: Uri?) {
+        loading = true
+        loader.execute { load(source) }
+    }
+
+    private fun load(source: Uri?) {
         val error = try {
             if (source != null) import(source)
             val usesBank = bankFile.exists()
@@ -47,6 +56,7 @@ class Session private constructor(private val context: Context) {
             "No se pudo leer el archivo: ${e.message}"
         }
         main.post {
+            loading = false
             bankError = error
             onBankLoaded()
         }

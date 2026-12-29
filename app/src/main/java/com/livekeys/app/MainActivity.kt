@@ -40,9 +40,7 @@ object Colors {
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var session: Session
-    private lateinit var songs: Songs
-    private var activeTone = 0
-    private var loading = true
+    private val songs get() = session.songs
 
     private lateinit var fader: VolumeFader
     private lateinit var songButton: TextView
@@ -63,19 +61,20 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        songs = Songs(this)
+        session = Session.get(this)
         setContentView(buildLayout())
         window.insetsController?.run {
             hide(WindowInsets.Type.systemBars())
             systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        session = Session.get(this)
         session.onBankLoaded = ::bankLoaded
         showSong()
+        // Al recrear la pantalla el banco ya puede estar cargado.
+        if (!session.loading) bankLoaded()
     }
 
     override fun onDestroy() {
-        session.onBankLoaded = {}
+        if (session.onBankLoaded == ::bankLoaded) session.onBankLoaded = {} // La nueva ya pudo registrarse.
         super.onDestroy()
     }
 
@@ -163,7 +162,7 @@ class MainActivity : Activity() {
     private fun showSong() {
         songButton.text = "${songs.song.name}  ▾"
         toneButtons.forEachIndexed { i, view ->
-            val active = i == activeTone
+            val active = i == songs.activeTone
             view.text = songs.song.tones[i].name
             view.background = shape(if (active) Colors.ACCENT else Colors.PANEL)
             view.setTextColor(if (active) Colors.ON_ACCENT else Colors.TEXT)
@@ -172,9 +171,9 @@ class MainActivity : Activity() {
     }
 
     private fun selectTone(index: Int) {
-        activeTone = index
+        songs.activeTone = index
         showSong()
-        if (loading) return // Se aplica al terminar la carga.
+        if (session.loading) return // Se aplica al terminar la carga.
         val tone = songs.song.tones[index]
         if (!NativeEngine.selectTone(tone.bank, tone.program, tone.volume * 127 / 100)) {
             toast("El banco no tiene el sonido de «${tone.name}». Elige otro en Editar.")
@@ -188,9 +187,8 @@ class MainActivity : Activity() {
     }
 
     private fun bankLoaded() {
-        loading = false
         applyVolume()
-        selectTone(activeTone)
+        selectTone(songs.activeTone)
         session.bankError?.let { alert("No se cargó el banco", it) }
     }
 
@@ -204,8 +202,8 @@ class MainActivity : Activity() {
     }
 
     private fun editTone() {
-        if (loading) return
-        val tone = songs.song.tones[activeTone]
+        if (session.loading) return
+        val tone = songs.song.tones[songs.activeTone]
         val songName = field(songs.song.name)
         val toneName = field(tone.name)
         val presets = NativeEngine.listPresets()
@@ -237,7 +235,7 @@ class MainActivity : Activity() {
             add("Sonido", presetButton)
             add("Volumen relativo del tono", volume)
         }
-        AlertDialog.Builder(this).setTitle("Editar tono ${activeTone + 1}")
+        AlertDialog.Builder(this).setTitle("Editar tono ${songs.activeTone + 1}")
             .setView(android.widget.ScrollView(this).apply { addView(content) })
             .setPositiveButton("Guardar") { _, _ ->
                 songs.song.name = songName.text.toString().ifBlank { songs.song.name }
@@ -247,7 +245,7 @@ class MainActivity : Activity() {
                 songs.save()
             }
             .setNegativeButton("Cancelar", null)
-            .setOnDismissListener { selectTone(activeTone) } // Aplica lo guardado o deshace la escucha.
+            .setOnDismissListener { selectTone(songs.activeTone) } // Aplica lo guardado o deshace la escucha.
             .show()
     }
 
@@ -264,7 +262,7 @@ class MainActivity : Activity() {
     // --- Prueba
 
     private fun test() {
-        if (loading || testPeak != null) return
+        if (session.loading || testPeak != null) return
         testPeak = 0f
         NativeEngine.testNote(TEST_KEY, 90)
         handler.postDelayed({ NativeEngine.testNote(TEST_KEY, 0) }, 500)
@@ -414,7 +412,6 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val uri = data?.data
         if (requestCode == PICK_BANK && resultCode == RESULT_OK && uri != null) {
-            loading = true
             session.loadBank(uri)
         }
     }

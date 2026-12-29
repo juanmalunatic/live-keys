@@ -14,6 +14,7 @@ class Songs(context: Context) {
     val songs = mutableListOf<Song>()
     var current = 0
     var masterVolume = 70
+    var activeTone = 0
 
     val song get() = songs[current]
 
@@ -32,6 +33,7 @@ class Songs(context: Context) {
     private fun read(root: JSONObject) {
         masterVolume = root.getInt("volumen")
         current = root.getInt("actual")
+        activeTone = root.optInt("tono").coerceIn(0, 3)
         root.getJSONArray("canciones").objects().forEach { s ->
             songs += Song(s.getString("nombre"), s.getJSONArray("tonos").objects().map { t ->
                 Tone(t.getString("nombre"), t.getInt("banco"), t.getInt("programa"), t.getInt("volumen"))
@@ -41,7 +43,7 @@ class Songs(context: Context) {
 
     fun save() {
         val root = JSONObject()
-            .put("version", 1).put("volumen", masterVolume).put("actual", current)
+            .put("version", 1).put("volumen", masterVolume).put("actual", current).put("tono", activeTone)
             .put("canciones", JSONArray(songs.map { s ->
                 JSONObject().put("nombre", s.name).put("tonos", JSONArray(s.tones.map { t ->
                     JSONObject().put("nombre", t.name).put("banco", t.bank)

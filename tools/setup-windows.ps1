@@ -80,4 +80,11 @@ if (-not (Test-Path "$env:ANDROID_AVD_HOME\livekeys.avd")) {
     'no' | & "$tools\bin\avdmanager.bat" create avd -n livekeys -k 'system-images;android-36;default;x86_64' -d pixel_6 | Out-Null
     if (-not (Test-Path "$env:ANDROID_AVD_HOME\livekeys.avd")) { throw 'No se pudo crear el emulador' }
 }
+# Pantalla horizontal de fábrica. Con un teléfono vertical girado, el emulador 37.3.10
+# intercambia las escalas de X e Y y los clics caen en otro botón.
+$avdConfig = "$env:ANDROID_AVD_HOME\livekeys.avd\config.ini"
+$screen = 'hw.lcd.width=2400', 'hw.lcd.height=1080', 'hw.initialOrientation=landscape', 'skin.name=2400x1080',
+    'skin.path=2400x1080', 'showDeviceFrame=no'
+$keys = ($screen | ForEach-Object { [regex]::Escape($_.Split('=')[0]) }) -join '|'
+Set-Content $avdConfig (@(Get-Content $avdConfig | Where-Object { $_ -notmatch "^($keys)\s*=" }) + $screen)
 Write-Host 'ok   emulador livekeys'

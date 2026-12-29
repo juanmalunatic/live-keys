@@ -61,14 +61,15 @@ public static class LiveKeysWindow {
 }
 
 try {
-    $deadline = (Get-Date).AddSeconds(20)
-    do {
+    # Mientras arranca, la ventana puede cambiar o no tener todavía escritorio asignado.
+    $deadline = (Get-Date).AddSeconds(30)
+    $ready = $false
+    while (-not $ready) {
+        if ((Get-Date) -gt $deadline) { throw 'no apareció la ventana del emulador' }
+        Start-Sleep -Milliseconds 200
         $window = (Get-Process qemu-system-x86_64 -ErrorAction SilentlyContinue | Select-Object -First 1).MainWindowHandle
-        if (-not $window) { Start-Sleep -Milliseconds 200 }
-    } until ($window -or (Get-Date) -gt $deadline)
-    if (-not $window) { throw 'no apareció la ventana del emulador' }
-    # Windows tarda un instante en asignarle escritorio a una ventana nueva.
-    while ([LiveKeysWindow]::DesktopOf($window) -eq [guid]::Empty -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+        if ($window) { try { $ready = [LiveKeysWindow]::DesktopOf($window) -ne [guid]::Empty } catch { } }
+    }
 
     # La consola es el primer proceso antecesor con ventana.
     $console = [IntPtr]::Zero
