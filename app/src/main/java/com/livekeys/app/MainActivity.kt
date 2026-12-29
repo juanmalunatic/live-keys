@@ -46,6 +46,7 @@ class MainActivity : Activity() {
 
     private lateinit var fader: VolumeFader
     private lateinit var songButton: TextView
+    private lateinit var testButton: TextView
     private lateinit var toneButtons: List<TextView>
     private lateinit var midiCell: TextView
     private lateinit var soundCell: TextView
@@ -93,6 +94,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
         }
         toneButtons = List(4) { index -> button("", 30f, Colors.PANEL) { selectTone(index) } }
+        testButton = button("Probar", 20f, Colors.ACCENT, Colors.ON_ACCENT) { test() }
         midiCell = cell { chooseHelp() }
         soundCell = cell { chooseHelp() }
         outputCell = cell { chooseHelp() }
@@ -105,7 +107,7 @@ class MainActivity : Activity() {
         )
         val right = column(
             button("Editar", 20f, Colors.TRACK) { editTone() } to 1f,
-            button("Probar", 20f, Colors.ACCENT, Colors.ON_ACCENT) { test() } to 1f,
+            testButton to 1f,
             button("Config", 20f, Colors.TRACK) { config() } to 1f,
             button("PÁNICO", 20f, Colors.ERROR) { NativeEngine.panic() } to 1f,
         )
@@ -160,7 +162,6 @@ class MainActivity : Activity() {
 
     private fun showSong() {
         songButton.text = "${songs.song.name}  ▾"
-        songButton.background = shape(Colors.PANEL)
         toneButtons.forEachIndexed { i, view ->
             val active = i == activeTone
             view.text = songs.song.tones[i].name
@@ -274,31 +275,33 @@ class MainActivity : Activity() {
         }, 700)
     }
 
-    /** En la barra de la canción, para no tapar los tonos ni el estado. */
-    private fun showVerdict(text: String) {
-        songButton.text = text
-        songButton.background = shape(when (text.first()) {
-            '✅' -> Colors.OK
-            '⚠' -> Colors.WARNING
-            else -> Colors.ERROR
-        })
-        handler.removeCallbacks(clearVerdict)
-        handler.postDelayed(clearVerdict, 4000)
+    /** El resultado se ve en el propio botón: verde suena, naranja suena por el altavoz, rojo no suena. */
+    private fun showVerdict(verdict: Pair<String, Int>) {
+        testButton.text = verdict.first
+        testButton.textSize = 16f
+        testButton.setTextColor(Colors.TEXT)
+        testButton.background = shape(verdict.second)
+        handler.removeCallbacks(resetTestButton)
+        handler.postDelayed(resetTestButton, 3000)
     }
 
-    private val clearVerdict = Runnable { showSong() }
+    private val resetTestButton = Runnable {
+        testButton.text = "Probar"
+        testButton.textSize = 20f
+        testButton.setTextColor(Colors.ON_ACCENT)
+        testButton.background = shape(Colors.ACCENT)
+    }
 
-    private fun testVerdict(peak: Float): String {
+    private fun testVerdict(peak: Float): Pair<String, Int> {
         val status = lastStatus
         return when {
-            status == null || !status.audioRunning -> "❌ La salida de audio está detenida"
-            frozen() -> "❌ La salida de audio no avanza"
-            peak < AUDIBLE && songs.masterVolume == 0 -> "❌ El volumen está en cero"
-            peak < AUDIBLE -> "❌ Este tono no generó sonido"
-            else -> {
-                val output = session.output(status.outputDeviceId)
-                val mark = if (output.kind == Session.Output.Kind.SPEAKER) "⚠️" else "✅"
-                "$mark Sonido generado. Sale por: ${output.name}"
+            status == null || !status.audioRunning || frozen() -> "✗ Salida\ndetenida" to Colors.ERROR
+            peak < AUDIBLE && songs.masterVolume == 0 -> "✗ Volumen\nen cero" to Colors.ERROR
+            peak < AUDIBLE -> "✗ No suena\neste tono" to Colors.ERROR
+            else -> when (session.output(status.outputDeviceId).kind) {
+                Session.Output.Kind.USB -> "✓ Suena\npor USB" to Colors.OK
+                Session.Output.Kind.SPEAKER -> "✓ Suena\npor altavoz" to Colors.WARNING
+                else -> "✓ Suena" to Colors.OK
             }
         }
     }
