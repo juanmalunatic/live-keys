@@ -2,7 +2,7 @@
 
 Aplicación Android para interpretar SoundFonts (SF2) en vivo con un controlador MIDI, diseñada para ensayos y conciertos. El objetivo no es competir con una DAW ni crear un sintetizador desde cero: queremos un instrumento de escenario confiable, rápido, sencillo de operar y fácil de diagnosticar.
 
-**Estado al 29 de diciembre de 2026:** app mínima funcionando en el emulador. Sin pruebas en un teléfono real ni con un banco real.
+**Estado al 29 de diciembre de 2026:** app mínima funcionando en el emulador y en un Galaxy A35 con un banco real, por el altavoz. Sin pruebas con teclado ni interfaz físicos. Ver el [registro de pruebas](docs/test-log.md).
 
 ## Prioridades (en orden)
 

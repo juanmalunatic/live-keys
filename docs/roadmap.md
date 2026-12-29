@@ -39,7 +39,9 @@ Fuera de alcance: DAW, grabación MIDI, editor de SF2, plugins, DSP propio, nube
 
 ## Sesión del A35
 
-Punto de partida (2026-12-29): L0 15/15 y L1 22/22 en verde. Nada probado en teléfono, con USB real ni con un SF2 real. La recuperación de la salida solo se probó simulando el aviso de Android en el emulador (0,2 s); con la Scarlett se suma lo que tarden ella y Android.
+Parte 1 iniciada el 2026-12-29: números en [test-log.md](test-log.md); faltan la confirmación audible y el modo USB "MIDI".
+
+Punto de partida (2026-12-29), antes de esa prueba: L0 15/15 y L1 22/22 en verde. Nada probado en teléfono, con USB real ni con un SF2 real. La recuperación de la salida solo se probó simulando el aviso de Android en el emulador (0,2 s); con la Scarlett se suma lo que tarden ella y Android.
 
 Parte 1, teléfono solo por cable al PC:
 
