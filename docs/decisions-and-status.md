@@ -14,6 +14,8 @@ Fecha de consolidación: 2026-12-27. Se diferencian decisiones históricas de va
 | 2026-12-27 | Documentación de Live Keys centralizada en este repositorio. | No hay APK ni código propio verificado. |
 | 2026-12-29 | App propia con núcleo, audio, MIDI y pantalla de directo, probada en Windows y emulador. | Falta validar en teléfono y equipo real. Sigue el [backlog](roadmap.md). |
 
+**Decisión del responsable (2026-12-29): si se cae la interfaz, se cae el instrumento.** El enfoque es reconectarla y volver a tocar cuanto antes, nunca salir por otro lado. La salida y el teclado se reabren solos al volver, con reintentos cada 0,5 s. Cierra la duda sobre reabrir el audio automáticamente. El motor sigue sin recrearse: conserva banco, tono y volumen.
+
 **Hardware (2026-12-29):** el Galaxy A35 no tiene jack de 3,5 mm según las fichas publicadas; el jack solo aplica a otros teléfonos o a un adaptador USB-C, que Android muestra como salida USB.
 
 ## Decisiones del 2026-12-27 (prevalecen sobre lo anterior)

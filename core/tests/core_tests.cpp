@@ -110,6 +110,26 @@ void note() {
     for (float sample : r.render(0.5)) CHECK(sample == 0.0f);
 }
 
+void output_lost() {
+    Rig r;
+    r.midi({0x90, 69, 100, 0xB0, 64, 127});
+    r.render(0.1);
+    r.engine.outputStopped();
+    // Se sigue tocando durante la caída, sin que nadie renderice.
+    for (int i = 0; i < 50000; ++i) {
+        const auto key = static_cast<uint8_t>(30 + i % 70);
+        r.midi({0x90, key, 100, 0x80, key, 0});
+    }
+    r.midi({0x90, 72, 100});  // Una tecla queda apretada.
+    r.engine.outputStarting();
+    CHECK(r.engine.takeStatus().noteOns == 50002);
+    for (float sample : r.render(0.5)) CHECK(sample == 0.0f);  // Vuelve en silencio, sin golpe.
+    r.midi({0x90, 60, 100});
+    CHECK(r.after(0.2).peakLeft > kAudible);  // Y toca de inmediato, con el mismo tono.
+    r.midi({0x80, 60, 0});
+    r.checkSilent();
+}
+
 void pitch() {
     Rig r;
     r.midi({0x90, 69, 100});
@@ -278,7 +298,7 @@ void presets_and_volume() {
 }
 
 const std::map<std::string, std::function<void()>> kCases = {
-    {"parser", parser}, {"silence", silence}, {"note", note}, {"pitch", pitch},
+    {"parser", parser}, {"silence", silence}, {"note", note}, {"output_lost", output_lost}, {"pitch", pitch},
     {"sustain", sustain}, {"stereo", stereo}, {"change_while_held", change_while_held},
     {"midi_disconnect", midi_disconnect}, {"panic", panic}, {"bad_soundfont", bad_soundfont},
     {"stress_changes", stress_changes}, {"threads", threads},

@@ -273,18 +273,42 @@ class DeviceTest {
         assertEquals(speaker, OutputChoice.AUTO.pick(listOf(bluetooth, speaker)))
         assertEquals(jack, OutputChoice.WIRED.pick(all))
         assertEquals("Pedir USB nunca cae al altavoz", null, OutputChoice.USB.pick(all - scarlett))
+        // Perdida la Scarlett no se va a otro lado, aunque la elección sea automática.
+        assertEquals(null, OutputChoice.AUTO.pick(all - scarlett, lost = scarlett))
+        val back = scarlett.copy(id = 77) // Android le da otro id al volver.
+        assertEquals(back, OutputChoice.AUTO.pick(listOf(speaker, back), lost = scarlett))
+        val spare = Output("Otra interfaz", Output.Kind.USB, 78)
+        assertEquals("Sirve una de repuesto", spare, OutputChoice.AUTO.pick(listOf(speaker, spare), lost = scarlett))
     }
 
     @Test fun recuadroDeSalidaDiceQuePasaYQueHacer() {
-        fun alert(advancing: Boolean, current: Output, requested: Output?, best: Output?, lost: String? = null) =
-            OutputView.of(advancing, current, requested, best, lost)
+        fun alert(advancing: Boolean, current: Output, requested: Output?, best: Output?, lost: Output? = null) =
+            OutputView.of(advancing, current, requested, best, lost, OutputChoice.USB)
         assertEquals(OutputView.Alert.NONE, alert(true, scarlett, scarlett, scarlett).alert)
         assertEquals(OutputView.Alert.BETTER_AVAILABLE, alert(true, speaker, speaker, scarlett).alert)
         assertEquals(OutputView.Alert.WRONG, alert(true, speaker, scarlett, scarlett).alert)
-        val lost = alert(false, speaker, scarlett, speaker, "Scarlett")
+        val lost = alert(false, speaker, scarlett, null, scarlett)
         assertEquals("SE PERDIÓ Scarlett", lost.title)
-        assertEquals("Toca para usar: Altavoz", lost.detail)
-        assertEquals("Conecta la salida elegida", alert(false, speaker, null, null).detail)
+        assertEquals("Reconéctala: vuelve sola", lost.detail)
+        assertEquals("Esperando: interfaz USB", alert(false, speaker, null, null).detail)
+    }
+
+    @Test fun salidaPerdidaSeRecuperaSolaYEnSilencio() {
+        val from = session.log.read().length
+        VirtualKeyboard.send(0x90, 60, 100)
+        waitFor("nota") { it.peak > 0.01f }
+        // El emulador no deja desconectar una salida: se simula el aviso de Android, no la recuperación.
+        instrumentation.runOnMainSync { session.outputLost(session.requestedOutput!!) }
+        waitForLog(from, "SALIDA: RECUPERADA")
+        val status = waitFor("salida de vuelta") { it.audioRunning }
+        assertEquals("Vuelve sin notas colgadas", 0, status.heldNotes)
+        SystemClock.sleep(200)
+        NativeEngine.takeStatus()
+        SystemClock.sleep(200)
+        assertEquals(0f, NativeEngine.takeStatus()!!.peak)
+        VirtualKeyboard.send(0x90, 64, 100)
+        waitFor("se puede tocar") { it.peak > 0.01f }
+        VirtualKeyboard.send(0x80, 64, 0)
     }
 
     @Test fun salidaElegidaQueNoEstaQuedaEnSilencio() {

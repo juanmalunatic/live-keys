@@ -380,7 +380,7 @@ class MainActivity : Activity() {
             else -> show(soundCell, "SONIDO\nEn silencio", Colors.PANEL)
         }
         val output = OutputView.of(status.audioRunning && !frozen(), session.output(status.outputDeviceId),
-            session.requestedOutput, session.bestOutput, session.lostOutput)
+            session.requestedOutput, session.bestOutput, session.lostOutput, session.outputChoice)
         outputAlert = output.alert
         val color = when (output.alert) {
             OutputView.Alert.NONE -> Colors.PANEL

@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /** Motor, salida de audio y teclado. Vive lo que vive el proceso, no la pantalla. */
@@ -31,6 +32,11 @@ class Session private constructor(private val context: Context) {
     // Propio de cada equipo: no va con las canciones.
     private val settings = context.getSharedPreferences("equipo", Context.MODE_PRIVATE)
     private var lastOutput: Pair<Int, Output>? = null
+    private var lostAt = 0L
+    private var reopening = false
+    private var reopenAgain = false
+    private var reopenLogged = false
+    private var midiFailed = false
     private val usbManager: UsbManager? = context.getSystemService(UsbManager::class.java)
 
     val log = EventLog(context.filesDir)
@@ -51,21 +57,22 @@ class Session private constructor(private val context: Context) {
     /** Conectadas ahora. Hilo principal, igual que `lostOutput` y `playback`. */
     var outputs = emptyList<Output>()
         private set
-    /** Salida que se desconectó mientras se usaba, hasta que se elija otra. */
-    var lostOutput: String? = null
+    /** Salida que se desconectó mientras se usaba: solo se espera a que vuelva. */
+    @Volatile var lostOutput: Output? = null
         private set
     /** Última lectura del historial, con lo que Android dice haber entregado. */
     var playback: NativeEngine.Status? = null
         private set
     @Volatile var requestedOutput: Output? = null
         private set
-    val bestOutput get() = outputChoice.pick(outputs)
+    val bestOutput get() = outputChoice.pick(outputs, lostOutput)
     @Volatile var outputChoice = OutputChoice.entries.find { it.name == settings.getString("salida", null) } ?: OutputChoice.AUTO
         private set
 
     fun chooseOutput(choice: OutputChoice) {
         outputChoice = choice
         settings.edit().putString("salida", choice.name).apply()
+        lostOutput = null // Elegir a mano es la única forma de dejar de esperarla.
         log.add(HealthMonitor.OUTPUT, "elegida: ${choice.label}")
         restartAudio()
     }
@@ -84,15 +91,17 @@ class Session private constructor(private val context: Context) {
         NativeEngine.create(rate)
         NativeEngine.setBufferBursts(bufferBursts)
         audioManager.registerAudioDeviceCallback(object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(devices: Array<AudioDeviceInfo>) = refreshOutputs()
+            override fun onAudioDevicesAdded(devices: Array<AudioDeviceInfo>) {
+                refreshOutputs()
+                val best = bestOutput ?: return
+                // Del altavoz se sube solo a la interfaz o al jack; nunca al revés.
+                val upgrade = requestedOutput?.kind == Output.Kind.SPEAKER && best.kind != Output.Kind.SPEAKER
+                if (lostOutput != null || upgrade) reopen("se conectó ${best.name}")
+            }
             override fun onAudioDevicesRemoved(devices: Array<AudioDeviceInfo>) {
                 refreshOutputs()
                 val used = requestedOutput ?: return
-                if (devices.none { it.id == used.id }) return
-                // Se detiene aunque Android quiera seguir por otro lado: nunca cambia de salida solo.
-                log.add(HealthMonitor.OUTPUT, "SE PERDIÓ ${used.name}: queda en silencio hasta que se elija otra")
-                lostOutput = used.name
-                loader.execute { if (requestedOutput?.id == used.id) NativeEngine.stopAudio() }
+                if (devices.any { it.id == used.id }) outputLost(used)
             }
         }, main)
         outputs = findOutputs()
@@ -134,6 +143,7 @@ class Session private constructor(private val context: Context) {
         NativeEngine.statusForLog()?.let { s ->
             playback = s
             val current = output(s.outputDeviceId)
+            recover(s)
             health.update(now, HealthMonitor.Reading(
                 running = s.audioRunning,
                 output = current.name,
@@ -145,6 +155,7 @@ class Session private constructor(private val context: Context) {
                 wanted = requestedOutput?.takeIf { s.audioRunning && it.id != s.outputDeviceId }?.name,
                 notes = s.noteOns, presented = s.presentedFrames, latencyMs = s.latencyMs,
             ))
+            recoverMidi(s)
         }
         main.postDelayed(::watch, WATCH_MS)
     }
@@ -199,16 +210,50 @@ class Session private constructor(private val context: Context) {
 
     fun restartAudio() {
         log.add(HealthMonitor.OUTPUT, "reinicio pedido por el usuario")
+        reopen(null)
+    }
+
+    /** Se detiene aunque Android quiera seguir por otro lado: no se sabe qué hay conectado ahí. */
+    internal fun outputLost(used: Output) {
+        log.add(HealthMonitor.OUTPUT, "SE PERDIÓ ${used.name}: esperando a que vuelva")
+        lostOutput = used
+        lostAt = SystemClock.elapsedRealtime()
+        loader.execute { if (requestedOutput?.id == used.id) NativeEngine.stopAudio() }
+    }
+
+    /** Reintenta cada medio segundo mientras la salida que corresponde esté conectada. */
+    private fun recover(status: NativeEngine.Status) {
+        if (loading || reopening || status.audioRunning || bestOutput == null) return
+        // Sin error ni pérdida, se detuvo a propósito.
+        if (lostOutput == null && requestedOutput != null && NativeEngine.audioError().isEmpty()) return
+        reopen("recuperación")
+    }
+
+    /** Reabre solo la salida: el motor conserva banco, tono y volumen, y arranca sin notas ni pedal. */
+    private fun reopen(reason: String?) {
+        if (reopening) { reopenAgain = true; return }
+        reopening = true
+        if (reason != null && !reopenLogged) log.add(HealthMonitor.OUTPUT, "reabriendo: $reason")
+        reopenLogged = true
         loader.execute {
-            val target = prepareOutput()
-            NativeEngine.startAudio()
-            if (target != null) main.post { lostOutput = null }
+            prepareOutput()
+            val started = NativeEngine.startAudio()
+            main.post {
+                reopening = false
+                if (reopenAgain) { reopenAgain = false; reopen(null) }
+                if (!started) return@post
+                reopenLogged = false
+                val lost = lostOutput ?: return@post
+                lostOutput = null
+                val seconds = (SystemClock.elapsedRealtime() - lostAt) / 1000f
+                log.add(HealthMonitor.OUTPUT, "RECUPERADA: ${lost.name}, %.1f s después de perderse".format(Locale.ROOT, seconds))
+            }
         }
     }
 
     /** Elige con lo que está conectado en este momento. Llamar desde `loader`, antes de iniciar el audio. */
     private fun prepareOutput(): Output? {
-        val target = outputChoice.pick(findOutputs())
+        val target = outputChoice.pick(findOutputs(), lostOutput)
         requestedOutput = target
         NativeEngine.setOutputDevice(target?.id ?: -1)
         return target
@@ -282,6 +327,12 @@ class Session private constructor(private val context: Context) {
         pick(manager.devices)?.let(::open)
     }
 
+    /** Si no se pudo abrir o dejó de leerse, reintenta mientras siga conectado. */
+    private fun recoverMidi(status: NativeEngine.Status) {
+        if (midiDevice != null && !status.midiOpen) disconnect()
+        if (midiInfo == null) @Suppress("DEPRECATION") midiManager?.let { pick(it.devices) }?.let(::open)
+    }
+
     private fun pick(devices: Array<MidiDeviceInfo>) = devices
         .filter { it.outputPortCount > 0 }
         .minByOrNull(::rank)
@@ -295,17 +346,23 @@ class Session private constructor(private val context: Context) {
         midiManager!!.openDevice(info, { device ->
             if (device == null || info.id != midiInfo?.id) {
                 device?.close()
-                if (info.id == midiInfo?.id) midiInfo = null
+                if (info.id == midiInfo?.id) { midiInfo = null; midiFailure() }
             } else if (NativeEngine.openMidi(device, 0)) {
                 midiDevice = device
+                midiFailed = false
                 midiName = info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "Teclado MIDI"
                 log.add(HealthMonitor.MIDI, "conectado: $midiName")
             } else {
                 device.close()
                 midiInfo = null
-                log.add(HealthMonitor.MIDI, "NO SE PUDO ABRIR el teclado")
+                midiFailure()
             }
         }, main)
+    }
+
+    private fun midiFailure() {
+        if (!midiFailed) log.add(HealthMonitor.MIDI, "NO SE PUDO ABRIR el teclado; reintentando")
+        midiFailed = true
     }
 
     private fun disconnect() {

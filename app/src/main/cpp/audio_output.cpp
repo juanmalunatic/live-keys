@@ -11,6 +11,7 @@ bool AudioOutput::start(int sampleRate, int deviceId) {
         error_ = "la salida elegida no está conectada";
         return false;
     }
+    engine_.outputStarting();
     std::shared_ptr<oboe::AudioStream> stream;
     oboe::AudioStreamBuilder builder;
     builder.setDirection(oboe::Direction::Output)
@@ -42,6 +43,7 @@ bool AudioOutput::start(int sampleRate, int deviceId) {
     std::lock_guard<std::mutex> lock(mutex_);
     error_ = result == oboe::Result::OK ? "" : oboe::convertToText(result);
     if (result == oboe::Result::OK) stream_ = stream;
+    else engine_.outputStopped();
     return result == oboe::Result::OK;
 }
 
@@ -56,6 +58,7 @@ void AudioOutput::stop() {
         stream->stop();
         stream->close();
     }
+    engine_.outputStopped();
 }
 
 oboe::DataCallbackResult AudioOutput::onAudioReady(oboe::AudioStream* stream, void* data, int32_t frames) {
@@ -76,6 +79,7 @@ void AudioOutput::onErrorAfterClose(oboe::AudioStream* stream, oboe::Result erro
     if (stream_.get() != stream) return;  // Un stream anterior, ya reemplazado.
     error_ = oboe::convertToText(error);
     stream_.reset();
+    engine_.outputStopped();
 }
 
 void AudioOutput::setBufferBursts(int bursts) {
