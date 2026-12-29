@@ -20,7 +20,7 @@ object NativeEngine {
     external fun panic()
     external fun openMidi(device: MidiDevice, port: Int): Boolean
     external fun closeMidi()
-    private external fun status(): DoubleArray?
+    private external fun status(forLog: Boolean): DoubleArray?
     external fun audioError(): String
 
     data class Preset(val bank: Int, val program: Int, val name: String)
@@ -51,7 +51,10 @@ object NativeEngine {
     }
 
     /** Null mientras se carga un banco. Reinicia los picos: un único lector. */
-    fun takeStatus(): Status? = status()?.let(::Status)
+    fun takeStatus(): Status? = status(false)?.let(::Status)
+
+    /** Como takeStatus, pero sin picos y sin afectar a quien usa takeStatus. */
+    fun statusForLog(): Status? = status(true)?.let(::Status)
 
     fun listPresets(): List<Preset> = presets().map {
         val (bank, program, name) = it.split(":", limit = 3)

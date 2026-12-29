@@ -57,8 +57,10 @@ oboe::DataCallbackResult AudioOutput::onAudioReady(oboe::AudioStream* stream, vo
     engine_.render(static_cast<float*>(data), frames);
     const std::chrono::duration<float> used = std::chrono::steady_clock::now() - start;
     const float load = used.count() * static_cast<float>(stream->getSampleRate()) / static_cast<float>(frames);
-    float worst = load_.load(std::memory_order_relaxed);
-    while (load > worst && !load_.compare_exchange_weak(worst, load, std::memory_order_relaxed)) {
+    for (auto& slot : load_) {
+        float worst = slot.load(std::memory_order_relaxed);
+        while (load > worst && !slot.compare_exchange_weak(worst, load, std::memory_order_relaxed)) {
+        }
     }
     return oboe::DataCallbackResult::Continue;
 }
@@ -80,7 +82,6 @@ OutputStatus AudioOutput::status() {
     std::lock_guard<std::mutex> lock(mutex_);
     OutputStatus s;
     s.error = error_;
-    s.load = load_.exchange(0.0f, std::memory_order_relaxed);
     if (!stream_) return s;
     s.running = stream_->getState() == oboe::StreamState::Started ||
                 stream_->getState() == oboe::StreamState::Starting;

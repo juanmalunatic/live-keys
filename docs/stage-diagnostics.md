@@ -46,3 +46,9 @@ Preferencia del proyecto: solución externa lo más simple posible, con indicado
 7. Simular averías físicas y medir tiempo hasta aislar el tramo (objetivo operacional de ~10 s; sin validación aún).
 
 Registrar equipo, cableado, nivel observado, prueba, resultado y limitación. Solo llamar a un tramo verificado si existe evidencia del propio tramo.
+
+## Historial (2026-12-29)
+
+Config → Historial muestra y exporta los eventos con hora: teclado conectado o perdido, salida activa, detenida, cambiada o congelada, cortes agrupados cada 5 s, carga alta, errores del sinte, bancos, PÁNICO, Probar y el motivo del cierre anterior según Android. Revisa el estado cada 0,5 s, también en segundo plano. La hora de salida y cortes puede tener ese retraso.
+
+Probado en el emulador: salida detenida y reanudada, teclado virtual retirado y caída de la app. El resto de las fallas se probó con lecturas simuladas. Sin probar con USB real.

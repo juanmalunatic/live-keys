@@ -1,5 +1,7 @@
 package com.livekeys.app
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -8,8 +10,10 @@ import android.media.midi.MidiDevice
 import android.media.midi.MidiDeviceInfo
 import android.media.midi.MidiManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -25,7 +29,9 @@ class Session private constructor(private val context: Context) {
     private val settings = context.getSharedPreferences("equipo", Context.MODE_PRIVATE)
     private var lastOutput: Pair<Int, Output>? = null
 
-    val songs = Songs(context)
+    val log = EventLog(context.filesDir)
+    private val health = HealthMonitor(log::add)
+    val songs = Songs(context.filesDir)
     val outputMonitor = OutputMonitor()
     /** Se lee y cambia en el hilo principal. */
     var loading = false
@@ -43,9 +49,11 @@ class Session private constructor(private val context: Context) {
             field = value
             settings.edit().putInt("rafagas", value).apply()
             NativeEngine.setBufferBursts(value)
+            log.add(HealthMonitor.OUTPUT, "búfer cambiado a $value ráfagas")
         }
 
     init {
+        logStart()
         val rate = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000
         NativeEngine.create(rate)
         NativeEngine.setBufferBursts(bufferBursts)
@@ -55,6 +63,55 @@ class Session private constructor(private val context: Context) {
         }, main)
         loadBank(null)
         connectMidi()
+        watch()
+    }
+
+    private fun logStart() {
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        if (Build.VERSION.SDK_INT >= 30) logPreviousExit()
+        log.add(HealthMonitor.APP, "inicio · versión $version · ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")
+        songs.loadProblem?.let { log.add(HealthMonitor.APP, it) }
+    }
+
+    /** Android recuerda por qué terminó el proceso anterior, aunque la app no alcanzara a escribirlo. */
+    @android.annotation.TargetApi(30)
+    private fun logPreviousExit() {
+        val exit = context.getSystemService(ActivityManager::class.java)
+            .getHistoricalProcessExitReasons(null, 0, 1).firstOrNull() ?: return
+        if (exit.timestamp <= settings.getLong("ultimoCierre", 0)) return
+        settings.edit().putLong("ultimoCierre", exit.timestamp).apply()
+        val reason = when (exit.reason) {
+            ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE -> "SE CAYÓ"
+            ApplicationExitInfo.REASON_ANR -> "SE COLGÓ"
+            ApplicationExitInfo.REASON_LOW_MEMORY -> "ANDROID LA CERRÓ por falta de memoria"
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "ANDROID LA CERRÓ por consumo excesivo"
+            ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> "la cerró el usuario o una instalación"
+            else -> "terminó (código ${exit.reason})"
+        }
+        log.add(HealthMonitor.APP, "cierre anterior: $reason ${exit.description.orEmpty()}".trim(), exit.timestamp)
+    }
+
+    /** Vigila también con la pantalla en segundo plano. */
+    private fun watch() {
+        // Null: cargando un banco, con el audio detenido a propósito.
+        NativeEngine.statusForLog()?.let { s ->
+            health.update(SystemClock.elapsedRealtime(), HealthMonitor.Reading(
+                running = s.audioRunning,
+                output = output(s.outputDeviceId).name,
+                format = "${s.sampleRate} Hz, ráfaga ${s.framesPerBurst}, búfer ${s.bufferFrames}, " +
+                    "baja latencia ${if (s.lowLatency) "sí" else "no"}, exclusivo ${if (s.exclusive) "sí" else "no"}",
+                error = if (s.audioRunning) "" else NativeEngine.audioError(),
+                frames = s.framesRendered, xruns = s.xruns, renderErrors = s.renderErrors, load = s.load,
+                midiReading = if (midiName == null) null else s.midiOpen,
+            ))
+        }
+        main.postDelayed(::watch, WATCH_MS)
+    }
+
+    /** Trabajo con archivos fuera del hilo principal; `done` se llama en el principal. */
+    fun <T> inBackground(work: () -> T, done: (Result<T>) -> Unit) = loader.execute {
+        val result = runCatching(work)
+        main.post { done(result) }
     }
 
     /** Carga el banco guardado o, si `source` no es null, lo importa primero. */
@@ -75,6 +132,7 @@ class Session private constructor(private val context: Context) {
         main.post {
             loading = false
             bankError = error
+            log.add(HealthMonitor.SOUND, if (error == null) "banco cargado" else "NO SE CARGÓ el banco: $error")
             onBankLoaded()
         }
     }
@@ -97,7 +155,10 @@ class Session private constructor(private val context: Context) {
         check(NativeEngine.writeDemoSoundFont(it.path)) { "no se pudo escribir el banco de prueba" }
     }
 
-    fun restartAudio() = loader.execute { NativeEngine.startAudio() }
+    fun restartAudio() {
+        log.add(HealthMonitor.OUTPUT, "reinicio pedido por el usuario")
+        loader.execute { NativeEngine.startAudio() }
+    }
 
     /** Nombre y tipo del dispositivo por el que Android dice que sale el audio. Se consulta solo si cambia. */
     fun output(deviceId: Int): Output {
@@ -137,6 +198,7 @@ class Session private constructor(private val context: Context) {
             }
             override fun onDeviceRemoved(info: MidiDeviceInfo) {
                 if (info.id != midiInfo?.id) return
+                log.add(HealthMonitor.MIDI, "DESCONECTADO: ${midiName ?: "teclado"}")
                 disconnect()
                 pick(manager.devices)?.let(::open)
             }
@@ -161,9 +223,11 @@ class Session private constructor(private val context: Context) {
             } else if (NativeEngine.openMidi(device, 0)) {
                 midiDevice = device
                 midiName = info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: "Teclado MIDI"
+                log.add(HealthMonitor.MIDI, "conectado: $midiName")
             } else {
                 device.close()
                 midiInfo = null
+                log.add(HealthMonitor.MIDI, "NO SE PUDO ABRIR el teclado")
             }
         }, main)
     }
@@ -177,6 +241,7 @@ class Session private constructor(private val context: Context) {
     }
 
     companion object {
+        private const val WATCH_MS = 500L
         @Volatile private var instance: Session? = null
 
         /**

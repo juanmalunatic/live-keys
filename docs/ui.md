@@ -16,6 +16,7 @@ Fecha: 2026-12-29. Punto de partida del responsable; se puede refinar.
 - Tonos y PÁNICO actúan al apoyar el dedo, no al levantarlo. Los botones no hacen el sonido de toque de Android, que saldría por la misma salida que la música.
 - Config → Búfer de audio cambia la latencia sin cortar el sonido. Se guarda por equipo, no con las canciones. Los cortes aparecen en ENVIANDO A y la carga máxima del sinte en Detalle técnico.
 - Con la app en segundo plano, un servicio de audio evita que Android la congele o la cierre.
+- Config → Exportar e Importar canciones usan un archivo JSON sin el SF2. Importar reemplaza las canciones tras confirmar y no cambia el volumen global.
 
 ## Primera versión (2026-12-29)
 

@@ -18,8 +18,6 @@ struct OutputStatus {
     int framesPerBurst = 0;
     int bufferFrames = 0;
     int xruns = -1;  // -1: el dispositivo no lo informa.
-    // Peor callback desde la lectura anterior: tiempo usado / tiempo disponible. Cerca de 1 hay cortes.
-    float load = 0.0f;
     bool lowLatency = false;
     bool exclusive = false;
     std::string error;
@@ -35,8 +33,10 @@ public:
     void stop();
     // Menos ráfagas: menos latencia y más riesgo de cortes. Se aplica sin detener el audio.
     void setBufferBursts(int bursts);
-    // Reinicia `load`: un único lector.
     OutputStatus status();
+    // Peor callback desde la lectura anterior del mismo lector: tiempo usado / disponible. Cerca de 1 hay cortes.
+    enum Reader { kScreen, kLog, kReaders };
+    float takeLoad(Reader reader) { return load_[reader].exchange(0.0f, std::memory_order_relaxed); }
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override;
     void onErrorAfterClose(oboe::AudioStream* stream, oboe::Result error) override;
@@ -47,7 +47,7 @@ private:
     std::shared_ptr<oboe::AudioStream> stream_;
     std::string error_;
     int bufferBursts_ = 2;
-    std::atomic<float> load_{0.0f};
+    std::atomic<float> load_[kReaders]{};
 };
 
 }  // namespace livekeys

@@ -82,7 +82,7 @@ public:
     void render(float* interleaved, int frames) noexcept;
 
     // Consulta el estado y reinicia los picos. Pensado para un único lector.
-    EngineStatus takeStatus();
+    EngineStatus takeStatus(bool resetPeaks = true);
 
 private:
     void dispatch(MidiMessage message);

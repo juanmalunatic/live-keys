@@ -199,7 +199,7 @@ void Engine::render(float* out, int frames) noexcept {
     framesRendered_.fetch_add(static_cast<uint64_t>(frames), std::memory_order_relaxed);
 }
 
-EngineStatus Engine::takeStatus() {
+EngineStatus Engine::takeStatus(bool resetPeaks) {
     EngineStatus status;
     {
         std::lock_guard<std::mutex> lock(controlMutex_);
@@ -213,8 +213,10 @@ EngineStatus Engine::takeStatus() {
     }
     status.framesRendered = framesRendered_.load(std::memory_order_relaxed);
     status.renderErrors = renderErrors_.load(std::memory_order_relaxed);
-    status.peakLeft = peakLeft_.exchange(0.0f, std::memory_order_relaxed);
-    status.peakRight = peakRight_.exchange(0.0f, std::memory_order_relaxed);
+    if (resetPeaks) {
+        status.peakLeft = peakLeft_.exchange(0.0f, std::memory_order_relaxed);
+        status.peakRight = peakRight_.exchange(0.0f, std::memory_order_relaxed);
+    }
     return status;
 }
 

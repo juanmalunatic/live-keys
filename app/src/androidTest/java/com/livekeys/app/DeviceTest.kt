@@ -1,7 +1,9 @@
 package com.livekeys.app
 
 import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.midi.MidiDeviceInfo
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -17,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 /** L1: toda la ruta en Android, sin la pantalla (que sería otro lector del estado). */
 @RunWith(AndroidJUnit4::class)
@@ -133,6 +136,122 @@ class DeviceTest {
         assertTrue("Sin servicio en primer plano", protectedNow())
         instrumentation.runOnMainSync { activity.finish() }
         instrumentation.waitForIdleSync()
+    }
+
+    private fun waitForLog(from: Int, text: String) {
+        val end = SystemClock.elapsedRealtime() + 8000
+        while (SystemClock.elapsedRealtime() < end) {
+            if (text in session.log.read().substring(from)) return
+            SystemClock.sleep(50)
+        }
+        throw AssertionError("El historial no dice «$text»:\n${session.log.read().substring(from)}")
+    }
+
+    @Test fun historialRegistraCorteYRegresoDeLaSalida() {
+        SystemClock.sleep(600) // Que el vigilante haya visto la salida activa.
+        val from = session.log.read().length
+        NativeEngine.stopAudio()
+        waitForLog(from, "SALIDA: DETENIDA")
+        session.restartAudio()
+        waitForLog(from, "SALIDA: activa")
+    }
+
+    @Test fun historialRegistraTecladoDesconectado() {
+        val from = session.log.read().length
+        val keyboard = ComponentName(instrumentation.targetContext, VirtualKeyboard::class.java)
+        val packages = instrumentation.targetContext.packageManager
+        try {
+            packages.setComponentEnabledSetting(keyboard, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            waitForLog(from, "MIDI: DESCONECTADO")
+        } finally {
+            packages.setComponentEnabledSetting(keyboard, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
+        }
+        waitForLog(from, "MIDI: conectado")
+        waitFor("teclado de vuelta") { it.midiOpen }
+    }
+
+    @Test fun vigilanteDistingueCadaFalla() {
+        val events = mutableListOf<String>()
+        val monitor = HealthMonitor { link, message -> events += "$link: $message" }
+        var now = 0L
+        var frames = 0L
+        fun read(running: Boolean = true, output: String = "Scarlett", advance: Boolean = true, xruns: Int = 0,
+                 errors: Long = 0, load: Float = 0.1f, midi: Boolean? = true): List<String> {
+            now += 500
+            if (advance) frames += 100
+            events.clear()
+            monitor.update(now, HealthMonitor.Reading(running, output, "48000 Hz", "motivo", frames, xruns, errors, load, midi))
+            return events.toList()
+        }
+        assertEquals(listOf("SALIDA: activa: Scarlett · 48000 Hz"), read())
+        assertEquals(emptyList<String>(), read())
+        assertEquals(listOf("SALIDA: cambió de Scarlett a Altavoz"), read(output = "Altavoz"))
+        assertEquals(listOf("SALIDA: CORTES: 2"), read(output = "Altavoz", xruns = 2))
+        assertEquals("Los cortes seguidos se agrupan", emptyList<String>(), read(output = "Altavoz", xruns = 5))
+        repeat(8) { read(output = "Altavoz", xruns = 5) }
+        assertEquals(listOf("SALIDA: CORTES: 3"), read(output = "Altavoz", xruns = 5))
+        assertEquals(listOf("SONIDO: CARGA ALTA: 90 %"), read(output = "Altavoz", xruns = 5, load = 0.9f))
+        assertEquals(listOf("SONIDO: carga normal"), read(output = "Altavoz", xruns = 5))
+        assertEquals(listOf("SONIDO: ERROR del sinte (1)"), read(output = "Altavoz", xruns = 5, errors = 1))
+        assertEquals(listOf("MIDI: DEJÓ DE LEER el teclado"), read(output = "Altavoz", xruns = 5, errors = 1, midi = false))
+        read(output = "Altavoz", xruns = 5, errors = 1, advance = false)
+        assertEquals(listOf("SALIDA: CONGELADA: Android dejó de pedir audio"), read(output = "Altavoz", xruns = 5, errors = 1, advance = false))
+        assertEquals(listOf("SALIDA: DETENIDA: motivo"), read(running = false, errors = 1))
+    }
+
+    private fun temporaryDirectory() = File(instrumentation.targetContext.cacheDir, "prueba-${System.nanoTime()}").apply { mkdirs() }
+
+    @Test fun historialNoCreceSinLimite() {
+        val directory = temporaryDirectory()
+        val log = EventLog(directory, maxBytes = 1000)
+        repeat(500) { log.add("APP", "evento $it") }
+        val text = log.read()
+        assertTrue(text.length < 3000)
+        assertTrue("evento 499" in text)
+        directory.deleteRecursively()
+    }
+
+    @Test fun cancionesSobrevivenAUnArchivoDanado() {
+        val directory = temporaryDirectory()
+        val file = File(directory, "canciones.json")
+        Songs(directory).apply {
+            assertEquals(null, loadProblem)
+            song.name = "Mi canción"
+            assertTrue(save())
+            assertTrue(save())
+        }
+        file.writeText(file.readText().take(50)) // Escritura cortada a la mitad.
+        Songs(directory).apply {
+            assertNotNull(loadProblem)
+            assertEquals("Mi canción", song.name)
+            assertTrue(save())
+        }
+        Songs(directory).apply { assertEquals(null, loadProblem); assertEquals("Mi canción", song.name) }
+        assertTrue(File(directory, "canciones-dañado.json").exists())
+        assertTrue(file.delete()) // Como si muriera entre los dos pasos del guardado.
+        assertEquals("Mi canción", Songs(directory).song.name)
+        directory.deleteRecursively()
+    }
+
+    @Test fun exportarEImportarDejaTodoIgual() {
+        val first = temporaryDirectory()
+        val second = temporaryDirectory()
+        val original = Songs(first).apply {
+            add("Otra")
+            song.tones[2].apply { name = "Piano ñ"; bank = 3; program = 7; volume = 42 }
+        }
+        val copy = Songs(second).apply { masterVolume = 33; import(Songs.parse(original.export())); save() }
+        val loaded = Songs(second)
+        fun songsOf(s: Songs) = s.songs.map { song -> song.name to song.tones.map { listOf(it.name, it.bank, it.program, it.volume) } }
+        assertEquals(songsOf(original), songsOf(copy))
+        assertEquals(songsOf(original), songsOf(loaded))
+        assertEquals("Importar no cambia el volumen", 33, loaded.masterVolume)
+        for (bad in listOf("", "{}", "hola", original.export().take(100), """{"version":1,"canciones":[]}""",
+            """{"version":1,"canciones":[{"nombre":"x","tonos":[]}]}""", original.export().replace("\"version\": 1", "\"version\": 2"))) {
+            assertTrue("Aceptó: $bad", runCatching { Songs.parse(bad) }.isFailure)
+        }
+        first.deleteRecursively()
+        second.deleteRecursively()
     }
 
     @Test fun tecladoFisicoTienePrioridad() {

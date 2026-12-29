@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -74,7 +75,14 @@ class MainActivity : Activity() {
         session.onBankLoaded = ::bankLoaded
         showSong()
         // Al recrear la pantalla el banco ya puede estar cargado.
+        if (savedInstanceState == null) songs.loadProblem?.let { alert("Canciones", it) }
         if (!session.loading) bankLoaded()
+    }
+
+    private fun save() {
+        if (songs.save()) return
+        session.log.add(HealthMonitor.APP, "NO SE PUDIERON GUARDAR las canciones")
+        toast("No se pudieron guardar las canciones. Revisa el espacio libre del teléfono.")
     }
 
     override fun onDestroy() {
@@ -88,7 +96,7 @@ class MainActivity : Activity() {
         startForegroundService(Intent(this, PlaybackService::class.java))
         handler.post(poll)
     }
-    override fun onStop() { handler.removeCallbacks(poll); songs.save(); super.onStop() }
+    override fun onStop() { handler.removeCallbacks(poll); save(); super.onStop() }
 
     // --- Pantalla
 
@@ -96,7 +104,7 @@ class MainActivity : Activity() {
         fader = VolumeFader(this).apply {
             value = songs.masterVolume
             onChange = { songs.masterVolume = it; applyVolume() }
-            onRelease = { songs.save() }
+            onRelease = { save() }
         }
         songButton = button("", 26f, Colors.PANEL) { chooseSong() }.apply {
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
@@ -117,7 +125,7 @@ class MainActivity : Activity() {
             button("Editar", 20f, Colors.TRACK) { editTone() } to 1f,
             testButton to 1f,
             button("Config", 20f, Colors.TRACK) { config() } to 1f,
-            button("PÁNICO", 20f, Colors.ERROR) { NativeEngine.panic() }.onPress() to 1f,
+            button("PÁNICO", 20f, Colors.ERROR) { NativeEngine.panic(); session.log.add(HealthMonitor.APP, "PÁNICO") }.onPress() to 1f,
         )
         return row(fader to 1f, center to 7f, right to 1.5f).apply {
             setBackgroundColor(Colors.BACKGROUND)
@@ -216,7 +224,7 @@ class MainActivity : Activity() {
         val names = songs.songs.map { it.name } + "+ Nueva canción"
         AlertDialog.Builder(this).setTitle("Canción").setItems(names.toTypedArray()) { _, i ->
             if (i == songs.songs.size) songs.add("Canción ${i + 1}") else songs.current = i
-            songs.save()
+            save()
             selectTone(0)
         }.show()
     }
@@ -262,7 +270,7 @@ class MainActivity : Activity() {
                 tone.name = toneName.text.toString().ifBlank { tone.name }
                 preset?.let { tone.bank = it.bank; tone.program = it.program }
                 tone.volume = volume.progress
-                songs.save()
+                save()
             }
             .setNegativeButton("Cancelar", null)
             .setOnDismissListener { selectTone(songs.activeTone) } // Aplica lo guardado o deshace la escucha.
@@ -289,7 +297,9 @@ class MainActivity : Activity() {
         handler.postDelayed({
             val peak = testPeak ?: 0f
             testPeak = null
-            showVerdict(testVerdict(peak))
+            val verdict = testVerdict(peak)
+            session.log.add(HealthMonitor.APP, "Probar: ${verdict.first}")
+            showVerdict(verdict)
         }, 700)
     }
 
@@ -429,22 +439,71 @@ class MainActivity : Activity() {
 
     private fun config() {
         AlertDialog.Builder(this).setTitle("Config")
-            .setItems(arrayOf("Elegir banco SF2", "Búfer de audio", "Reiniciar salida de audio", "Detalle técnico")) { _, i ->
+            .setItems(arrayOf("Elegir banco SF2", "Búfer de audio", "Reiniciar salida de audio", "Historial",
+                "Exportar canciones", "Importar canciones", "Detalle técnico")) { _, i ->
                 when (i) {
-                    0 -> startActivityForResult(
-                        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_BANK)
+                    0 -> open(PICK_BANK)
                     1 -> chooseBuffer()
                     2 -> session.restartAudio()
-                    3 -> chooseHelp()
+                    3 -> showLog()
+                    4 -> create("live-keys-canciones.json", "application/json", EXPORT_SONGS)
+                    5 -> open(IMPORT_SONGS)
+                    6 -> chooseHelp()
                 }
             }.show()
+    }
+
+    private fun showLog() {
+        val lines = session.log.read().trim().lines().takeLast(200).reversed().joinToString("\n")
+        AlertDialog.Builder(this).setTitle("Historial (lo último arriba)").setMessage(lines)
+            .setPositiveButton("OK", null)
+            .setNeutralButton("Exportar") { _, _ -> create("live-keys-historial.txt", "text/plain", EXPORT_LOG) }
+            .show()
+    }
+
+    @Suppress("DEPRECATION") // Suficiente aquí; evita añadir AndroidX.
+    private fun open(request: Int) = startActivityForResult(
+        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), request)
+
+    @Suppress("DEPRECATION")
+    private fun create(name: String, type: String, request: Int) = startActivityForResult(
+        Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type)
+            .putExtra(Intent.EXTRA_TITLE, name), request)
+
+    private fun write(uri: Uri, text: String) = session.inBackground({
+        contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+    }) { result ->
+        toast(if (result.isSuccess) "Exportado." else "No se pudo exportar: ${result.exceptionOrNull()?.message}")
+    }
+
+    private fun importSongs(uri: Uri) = session.inBackground({
+        Songs.parse(contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
+    }) { result ->
+        if (isFinishing || isDestroyed) return@inBackground
+        val imported = result.getOrElse {
+            return@inBackground alert("No se importó nada", "El archivo no es válido: ${it.message}")
+        }
+        AlertDialog.Builder(this).setTitle("Importar ${imported.size} canciones")
+            .setMessage("Reemplazan a las ${songs.songs.size} que tienes ahora: ${imported.joinToString { it.name }}.\n\n" +
+                "El archivo no incluye el banco SF2: este equipo debe tener el mismo.")
+            .setPositiveButton("Reemplazar") { _, _ ->
+                songs.import(imported)
+                save()
+                session.log.add(HealthMonitor.APP, "${imported.size} canciones importadas")
+                selectTone(0)
+            }
+            .setNegativeButton("Cancelar", null).show()
     }
 
     @Deprecated("Suficiente aquí; evita añadir AndroidX.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         val uri = data?.data
-        if (requestCode == PICK_BANK && resultCode == RESULT_OK && uri != null) {
-            session.loadBank(uri)
+        if (resultCode != RESULT_OK || uri == null) return
+        when (requestCode) {
+            PICK_BANK -> session.loadBank(uri)
+            EXPORT_SONGS -> write(uri, songs.export())
+            IMPORT_SONGS -> importSongs(uri)
+            EXPORT_LOG -> write(uri, session.log.read())
         }
     }
 
@@ -456,6 +515,9 @@ class MainActivity : Activity() {
 
     private companion object {
         const val PICK_BANK = 1
+        const val EXPORT_SONGS = 2
+        const val IMPORT_SONGS = 3
+        const val EXPORT_LOG = 4
         const val TEST_KEY = 60
         const val AUDIBLE = 0.001f
         val BUFFERS = listOf(1, 2, 3, 4, 6, 8)

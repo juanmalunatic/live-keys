@@ -99,11 +99,12 @@ JNI_METHOD(jboolean, openMidi)(JNIEnv* env, jobject, jobject midiDevice, jint po
 }
 JNI_METHOD(void, closeMidi)(JNIEnv*, jobject) { session->midi.close(); }
 
+// `forLog`: lectura del historial, que no consume los picos que muestra la pantalla.
 // Null mientras se carga un banco. El orden coincide con NativeEngine.Status.
-JNI_METHOD(jdoubleArray, status)(JNIEnv* env, jobject) {
+JNI_METHOD(jdoubleArray, status)(JNIEnv* env, jobject, jboolean forLog) {
     std::unique_lock<std::mutex> lock(session->loading, std::try_to_lock);
     if (!lock) return nullptr;
-    const EngineStatus e = session->engine.takeStatus();
+    const EngineStatus e = session->engine.takeStatus(!forLog);
     const OutputStatus o = session->audio.status();
     const jdouble values[] = {
         static_cast<jdouble>(e.midiMessages), static_cast<jdouble>(e.noteOns),
@@ -114,7 +115,7 @@ JNI_METHOD(jdoubleArray, status)(JNIEnv* env, jobject) {
         o.running ? 1.0 : 0.0, static_cast<jdouble>(o.deviceId), static_cast<jdouble>(o.sampleRate),
         static_cast<jdouble>(o.framesPerBurst), static_cast<jdouble>(o.bufferFrames),
         static_cast<jdouble>(o.xruns), o.lowLatency ? 1.0 : 0.0, o.exclusive ? 1.0 : 0.0,
-        o.load};
+        session->audio.takeLoad(forLog ? AudioOutput::kLog : AudioOutput::kScreen)};
     const jsize count = static_cast<jsize>(sizeof(values) / sizeof(values[0]));
     jdoubleArray result = env->NewDoubleArray(count);
     env->SetDoubleArrayRegion(result, 0, count, values);
