@@ -22,6 +22,7 @@ class Session private constructor(private val context: Context) {
     private var midiInfo: MidiDeviceInfo? = null
 
     val songs = Songs(context)
+    val outputMonitor = OutputMonitor()
     /** Se lee y cambia en el hilo principal. */
     var loading = false
         private set
@@ -88,7 +89,7 @@ class Session private constructor(private val context: Context) {
         return when (device?.type) {
             null -> Output("Salida desconocida", Output.Kind.UNKNOWN)
             AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY ->
-                Output("USB: ${device.productName}", Output.Kind.USB)
+                Output(device.productName.toString(), Output.Kind.USB)
             AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> Output("Altavoz del teléfono", Output.Kind.SPEAKER)
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET ->
                 Output("Auriculares", Output.Kind.OTHER)

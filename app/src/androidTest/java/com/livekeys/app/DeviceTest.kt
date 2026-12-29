@@ -100,6 +100,20 @@ class DeviceTest {
         NativeEngine.testNote(60, 0)
     }
 
+    @Test fun salidaSoloAlertaSiSeCortaOSePierdeLaInterfaz() {
+        val speaker = Session.Output("Altavoz", Session.Output.Kind.SPEAKER)
+        val usb = Session.Output("Scarlett", Session.Output.Kind.USB)
+        val monitor = OutputMonitor()
+        assertEquals(OutputMonitor.Alert.NONE, monitor.update(true, speaker).alert)
+        assertEquals(OutputMonitor.Alert.NONE, monitor.update(true, usb).alert)
+        assertEquals(OutputMonitor.Alert.STOPPED, monitor.update(false, speaker).alert)
+        assertEquals(OutputMonitor.Alert.USB_LOST, monitor.update(true, speaker).alert)
+        assertEquals(OutputMonitor.Alert.NONE, monitor.update(true, usb).alert) // Volvió sola.
+        assertEquals(OutputMonitor.Alert.USB_LOST, monitor.update(true, speaker).alert)
+        monitor.acknowledge()
+        assertEquals(OutputMonitor.Alert.NONE, monitor.update(true, speaker).alert)
+    }
+
     @Test fun probarFuncionaAlVolverAEntrar() {
         val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         repeat(2) { entry ->

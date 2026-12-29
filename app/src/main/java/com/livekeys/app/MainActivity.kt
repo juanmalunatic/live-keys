@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private lateinit var soundCell: TextView
     private lateinit var outputCell: TextView
 
+    private var outputAlert = OutputMonitor.Alert.NONE
     private var lastFrames = 0L
     private var framesAdvancedAt = 0L
     private var lastNotes = 0L
@@ -96,7 +97,7 @@ class MainActivity : Activity() {
         testButton = button("Probar", 20f, Colors.ACCENT, Colors.ON_ACCENT) { test() }
         midiCell = cell { chooseHelp() }
         soundCell = cell { chooseHelp() }
-        outputCell = cell { chooseHelp() }
+        outputCell = cell { outputTapped() }
 
         val center = column(
             songButton to 1f,
@@ -273,7 +274,7 @@ class MainActivity : Activity() {
         }, 700)
     }
 
-    /** El resultado se ve en el propio botón: verde suena, naranja suena por el altavoz, rojo no suena. */
+    /** El resultado se ve en el propio botón: verde si el sinte generó sonido, rojo si no. */
     private fun showVerdict(verdict: Pair<String, Int>) {
         testButton.text = verdict.first
         testButton.textSize = 16f
@@ -296,11 +297,7 @@ class MainActivity : Activity() {
             status == null || !status.audioRunning || frozen() -> "✗ Salida\ndetenida" to Colors.ERROR
             peak < AUDIBLE && songs.masterVolume == 0 -> "✗ Volumen\nen cero" to Colors.ERROR
             peak < AUDIBLE -> "✗ No suena\neste tono" to Colors.ERROR
-            else -> when (session.output(status.outputDeviceId).kind) {
-                Session.Output.Kind.USB -> "✓ Suena\npor USB" to Colors.OK
-                Session.Output.Kind.SPEAKER -> "✓ Suena\npor altavoz" to Colors.WARNING
-                else -> "✓ Suena" to Colors.OK
-            }
+            else -> "✓ Suena" to Colors.OK
         }
     }
 
@@ -321,7 +318,7 @@ class MainActivity : Activity() {
         lastStatus = status
         if (status == null) {
             show(soundCell, "SONIDO\nCargando banco…", Colors.WARNING)
-            show(outputCell, "SALIDA\nEn pausa", Colors.WARNING)
+            show(outputCell, "ENVIANDO A\nEn pausa", Colors.PANEL)
             return
         }
         if (status.framesRendered != lastFrames) { lastFrames = status.framesRendered; framesAdvancedAt = now }
@@ -344,17 +341,10 @@ class MainActivity : Activity() {
             status.peak >= AUDIBLE -> show(soundCell, "SONIDO ✓\n${bar(status.peakLeft)} ${bar(status.peakRight)}", Colors.OK)
             else -> show(soundCell, "SONIDO\nEn silencio", Colors.PANEL)
         }
-        if (!status.audioRunning) {
-            show(outputCell, "SALIDA\nDetenida: toca para reiniciar", Colors.ERROR)
-        } else if (frozen()) {
-            show(outputCell, "SALIDA\nNo avanza: toca para reiniciar", Colors.ERROR)
-        } else {
-            val output = session.output(status.outputDeviceId)
-            when (output.kind) {
-                Session.Output.Kind.USB, Session.Output.Kind.OTHER -> show(outputCell, "SALIDA ✓\n${output.name}", Colors.OK)
-                else -> show(outputCell, "SALIDA\n${output.name}", Colors.WARNING)
-            }
-        }
+        val output = session.outputMonitor.update(status.audioRunning && !frozen(), session.output(status.outputDeviceId))
+        outputAlert = output.alert
+        val color = if (output.alert == OutputMonitor.Alert.NONE) Colors.PANEL else Colors.ERROR
+        show(outputCell, "${output.title}\n${output.detail}", color)
     }
 
     /** `text` es "título\ndetalle"; debajo va, en pequeño, el tramo de la cadena que vigila. */
@@ -362,7 +352,7 @@ class MainActivity : Activity() {
         val chain = when (cell) {
             midiCell -> "🎹 → 📱"
             soundCell -> "📱 → 🎛️"
-            else -> "🎛️ → 🔊"
+            else -> "📱 → 🔌"
         }
         val full = "$text\n$chain"
         if (cell.text.toString() == full && cell.tag == color) return
@@ -378,10 +368,15 @@ class MainActivity : Activity() {
         return "▮".repeat(filled) + "▯".repeat(6 - filled)
     }
 
-    /** Tocar un indicador muestra el detalle; si la salida cayó, la reinicia. */
+    private fun outputTapped() {
+        if (outputAlert == OutputMonitor.Alert.NONE) return chooseHelp()
+        // Al reabrir, Android vuelve a elegir la interfaz si está conectada.
+        if (outputAlert == OutputMonitor.Alert.USB_LOST) session.outputMonitor.acknowledge()
+        session.restartAudio()
+    }
+
     private fun chooseHelp() {
         val status = lastStatus ?: return
-        if (!status.audioRunning || frozen()) return session.restartAudio()
         alert("Detalle", """
             MIDI: ${session.midiName ?: "sin teclado"} · ${status.midiMessages} mensajes · ${status.heldNotes} notas pulsadas
             Síntesis: ${status.activeVoices} voces · ${status.renderErrors} errores
