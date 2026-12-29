@@ -39,7 +39,7 @@ Fuera de alcance: DAW, grabación MIDI, editor de SF2, plugins, DSP propio, nube
 
 ## Sesión del A35
 
-Parte 1 iniciada el 2026-12-29: números en [test-log.md](test-log.md); faltan la confirmación audible y el modo USB "MIDI".
+Parte 1 iniciada el 2026-12-29: números en [test-log.md](test-log.md); suena bien y USB "MIDI" funciona; falta comparar el búfer por los picos de carga.
 
 Punto de partida (2026-12-29), antes de esa prueba: L0 15/15 y L1 22/22 en verde. Nada probado en teléfono, con USB real ni con un SF2 real. La recuperación de la salida solo se probó simulando el aviso de Android en el emulador (0,2 s); con la Scarlett se suma lo que tarden ella y Android.
 
@@ -48,7 +48,7 @@ Parte 1, teléfono solo por cable al PC:
 1. `adb devices` debe decir `device`. Si dice `unauthorized`, aceptar el aviso en el teléfono. Si la depuración USB sale bloqueada, desactivar antes el Bloqueador automático de Samsung.
 2. Con permiso del responsable, `tools/run.ps1 -Phone`. `tools/test.ps1` y `tools/play-midi.ps1` son para el emulador.
 3. Cargar el SF2 desde Config → Elegir banco SF2. La app hace su propia copia; no se toca el original.
-4. Poner el USB del teléfono en modo "MIDI" y tocar con `tools/keyboard.ps1`, eligiendo el teléfono en la ventana. Sin comprobar: que ADB siga activo en ese modo.
+4. Poner el USB del teléfono en modo "MIDI" y tocar con `tools/keyboard.ps1`, eligiendo el teléfono en la ventana. ADB sigue activo en ese modo (comprobado en el A35).
 5. Anotar de Detalle técnico e Historial: ráfaga, búfer, modo exclusivo, cortes, carga máxima y latencia estimada, con el banco y el tono usados. La latencia estimada la informa Android; no es una medida de extremo a extremo.
 
 Parte 2, equipo real (punto 2 de "Ahora"): el USB queda ocupado, así que ADB va por Wi-Fi. Config → Salida de audio → "Solo interfaz USB". Tocar, desconectar y reconectar cada cable por separado, y leer en el Historial los tiempos de "RECUPERADA".

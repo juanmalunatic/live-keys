@@ -2,6 +2,19 @@
 
 Formato en [roadmap.md](roadmap.md#formato-mínimo-del-registro-de-pruebas). Lo más reciente arriba.
 
+## 2026-12-29 · A35, USB MIDI desde el PC
+
+Mismo entorno, banco, tono, salida y búfer (192) que la prueba de abajo; acordes parecidos, con otro ritmo. Notas enviadas por Windows al puerto "MIDI function", sin ADB mientras sonaban. ADB sigue activo en modo USB "MIDI".
+
+| Corrida | Notas | Cortes | Carga máxima | Latencia estimada |
+|---|---|---|---|---|
+| Interrumpida, mientras el responsable revisaba las otras apps | 96 | 2 | 105 % | 4 ms |
+| Completa, después de esa pausa (1,3 GB disponibles) | 480 enviadas, 444 en el resumen | 0 | 117 % | 5 ms |
+
+- **Resultado:** los picos siguen sin ADB, así que ADB no los explica. Un callback puede pasar del 100 % sin corte si el búfer lo absorbe; el margen es escaso.
+- **Limitaciones:** una corrida por caso; la causa de los picos y de los 2 cortes no está aislada. Los últimos 5 s no entraron en el resumen por minuto; no hubo avisos de cortes en el historial leído al terminar.
+- **Siguiente:** repetir cambiando solo el búfer, de 2 a 4 ráfagas (8 ms).
+
 ## 2026-12-29 · A35, teléfono solo
 
 - **Entorno:** commit d30f34f, APK debug, L2. SM-A356E, Android 16 (A356EXXS9CZD5), por USB al PC y cargando (18 % de batería).
@@ -19,5 +32,5 @@ Formato en [roadmap.md](roadmap.md#formato-mínimo-del-registro-de-pruebas). Lo 
 | Memoria | unos 440 MB (RSS) tras cargar el banco |
 | Estado térmico | 0 (normal) |
 
-- **Limitaciones:** la carga es el peor callback, no el promedio. Hubo 4 avisos de carga alta. Enviar notas por ADB arranca procesos en el teléfono y puede influir; la causa de los picos no está aislada. Falta que el responsable confirme cómo sonó.
+- **Limitaciones:** la carga es el peor callback, no el promedio. Hubo 4 avisos de carga alta. Enviar notas por ADB arranca procesos en el teléfono y puede influir; la causa de los picos no está aislada. El responsable dijo que sonaba bien, con el volumen del teléfono al máximo.
 - **Siguiente:** repetir con USB "MIDI" desde el PC, sin ADB de por medio, y comparar la carga máxima.
