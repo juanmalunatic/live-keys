@@ -6,7 +6,7 @@ Leyenda: 🖥️ se puede hacer sin teléfono · 📱 necesita el A35 · 🎹 ne
 
 ## Retomar aquí
 
-Actualizado el 2026-12-29. Rama `m0a-core`, con commits locales sin subir: no hacer push sin que el responsable lo pida.
+Actualizado el 2026-12-29. Rama `m0a-core`, al día con GitHub. Commits locales; no hacer push sin que el responsable lo pida.
 
 **Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md).
 
