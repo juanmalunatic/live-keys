@@ -49,11 +49,12 @@ class MainActivity : Activity() {
     private lateinit var songButton: TextView
     private lateinit var testButton: TextView
     private lateinit var toneButtons: List<TextView>
+    private lateinit var linkCell: TextView
     private lateinit var midiCell: TextView
     private lateinit var soundCell: TextView
     private lateinit var outputCell: TextView
 
-    private var outputAlert = OutputMonitor.Alert.NONE
+    private var outputAlert = OutputView.Alert.NONE
     private var lastFrames = 0L
     private var framesAdvancedAt = 0L
     private var lastNotes = 0L
@@ -111,15 +112,16 @@ class MainActivity : Activity() {
         }
         toneButtons = List(4) { index -> button("", 30f, Colors.PANEL) { selectTone(index) }.onPress() }
         testButton = button("Probar", 20f, Colors.ACCENT, Colors.ON_ACCENT) { test() }
+        linkCell = cell { chooseHelp() }
         midiCell = cell { chooseHelp() }
         soundCell = cell { chooseHelp() }
-        outputCell = cell { outputTapped() }
+        outputCell = cell { outputTapped() }.apply { maxLines = 4 }
 
         val center = column(
             songButton to 1f,
             row(toneButtons[0] to 1f, toneButtons[1] to 1f) to 1.9f,
             row(toneButtons[2] to 1f, toneButtons[3] to 1f) to 1.9f,
-            row(midiCell to 1f, soundCell to 1f, outputCell to 1f) to 1.35f,
+            row(linkCell to 1.25f, midiCell to 0.8f, soundCell to 1f, outputCell to 1f) to 1.35f,
         )
         val right = column(
             button("Editar", 20f, Colors.TRACK) { editTone() } to 1f,
@@ -350,6 +352,12 @@ class MainActivity : Activity() {
             show(outputCell, "ENVIANDO A\nEn pausa", Colors.PANEL)
             return
         }
+        val (links, state) = session.connections.view(session.midiName, session.outputs)
+        show(linkCell, links, when (state) {
+            Connections.Link.READY -> Colors.OK
+            Connections.Link.UNAVAILABLE -> Colors.ERROR
+            else -> Colors.PANEL
+        })
         if (status.framesRendered != lastFrames) { lastFrames = status.framesRendered; framesAdvancedAt = now }
         if (status.noteOns != lastNotes) { lastNotes = status.noteOns; lastNoteAt = now }
         worstLoad = maxOf(worstLoad, status.load)
@@ -358,12 +366,12 @@ class MainActivity : Activity() {
         // Verde solo con evidencia del propio tramo.
         val name = session.midiName
         when {
-            name == null || !status.midiOpen -> show(midiCell, "MIDI\nSin teclado", Colors.ERROR)
-            lastNoteAt == 0L -> show(midiCell, "MIDI: toca una nota\n$name", Colors.WARNING)
+            name == null || !status.midiOpen -> show(midiCell, "NOTAS\nSin teclado", Colors.ERROR)
+            lastNoteAt == 0L -> show(midiCell, "NOTAS\nToca una tecla", Colors.WARNING)
             else -> {
                 val seconds = (now - lastNoteAt) / 1000
-                val held = if (status.heldNotes > 0) "teclas: ${status.heldNotes}" else "última hace ${seconds}s"
-                show(midiCell, "MIDI ✓ $held\n$name", Colors.OK)
+                val held = if (status.heldNotes > 0) "teclas: ${status.heldNotes}" else "hace ${seconds}s"
+                show(midiCell, "NOTAS ✓\n$held", Colors.OK)
             }
         }
         when {
@@ -371,38 +379,43 @@ class MainActivity : Activity() {
             status.peak >= AUDIBLE -> show(soundCell, "SONIDO ✓\n${bar(status.peakLeft)} ${bar(status.peakRight)}", Colors.OK)
             else -> show(soundCell, "SONIDO\nEn silencio", Colors.PANEL)
         }
-        val output = session.outputMonitor.update(status.audioRunning && !frozen(), session.output(status.outputDeviceId))
+        val output = OutputView.of(status.audioRunning && !frozen(), session.output(status.outputDeviceId),
+            session.requestedOutput, session.bestOutput, session.lostOutput)
         outputAlert = output.alert
-        val color = if (output.alert == OutputMonitor.Alert.NONE) Colors.PANEL else Colors.ERROR
-        val cuts = if (output.alert == OutputMonitor.Alert.NONE && status.xruns > 0) " · cortes: ${status.xruns}" else ""
+        val color = when (output.alert) {
+            OutputView.Alert.NONE -> Colors.PANEL
+            OutputView.Alert.BETTER_AVAILABLE -> Colors.WARNING
+            else -> Colors.ERROR
+        }
+        val cuts = if (output.alert == OutputView.Alert.NONE && status.xruns > 0) " · cortes: ${status.xruns}" else ""
         show(outputCell, "${output.title}\n${output.detail}$cuts", color)
     }
 
     /** `text` es "título\ndetalle"; debajo va, en pequeño, el tramo de la cadena que vigila. */
     private fun show(cell: TextView, text: String, color: Int) {
         val chain = when (cell) {
+            linkCell -> "🔌 conexiones"
             midiCell -> "🎹 → 📱"
             soundCell -> "📱 → 🎛️"
             else -> "📱 → 🔌"
         }
-        val full = "$text\n$chain"
+        // Un aviso de la salida necesita todo el espacio.
+        val full = if (cell == outputCell && color != Colors.PANEL) text else "$text\n$chain"
         if (cell.text.toString() == full && cell.tag == color) return
         cell.text = SpannableString(full).apply {
-            setSpan(RelativeSizeSpan(0.9f), text.length + 1, full.length, 0)
+            if (full.length > text.length) setSpan(RelativeSizeSpan(0.9f), text.length + 1, full.length, 0)
         }
         cell.tag = color
         cell.background = shape(color)
     }
 
     private fun bar(peak: Float): String {
-        val filled = (peak.coerceIn(0f, 1f) * 6 + 0.5f).toInt()
-        return "▮".repeat(filled) + "▯".repeat(6 - filled)
+        val filled = (peak.coerceIn(0f, 1f) * METER + 0.5f).toInt()
+        return "▮".repeat(filled) + "▯".repeat(METER - filled)
     }
 
     private fun outputTapped() {
-        if (outputAlert == OutputMonitor.Alert.NONE) return chooseHelp()
-        // Al reabrir, Android vuelve a elegir la interfaz si está conectada.
-        if (outputAlert == OutputMonitor.Alert.USB_LOST) session.outputMonitor.acknowledge()
+        if (outputAlert == OutputView.Alert.NONE) return chooseHelp()
         session.restartAudio()
     }
 
@@ -415,6 +428,8 @@ class MainActivity : Activity() {
             ${status.sampleRate} Hz · ráfaga ${status.framesPerBurst} · búfer ${status.bufferFrames} (${milliseconds(status, status.bufferFrames)} ms)
             Carga máxima del sinte: ${percent(worstLoad)}
             Baja latencia: ${yes(status.lowLatency)} · Exclusivo: ${yes(status.exclusive)}
+            Latencia estimada por Android: ${session.playback?.latencyMs?.takeIf { it >= 0 }?.let { "${it.toInt()} ms" } ?: "no informada"}
+            Entrega confirmada por Android: ${yes((session.playback?.presentedFrames ?: -1) >= 0)}
             Cortes: ${if (status.xruns < 0) "no informado" else status.xruns}
 
             La app no puede comprobar la salida física de la interfaz ni los cables.
@@ -437,18 +452,29 @@ class MainActivity : Activity() {
             .setPositiveButton("OK", null).show()
     }
 
+    private fun chooseOutput() {
+        val choices = OutputChoice.entries
+        AlertDialog.Builder(this).setTitle("Salida de audio")
+            .setSingleChoiceItems(choices.map { it.label }.toTypedArray(), choices.indexOf(session.outputChoice)) { dialog, i ->
+                session.chooseOutput(choices[i])
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
     private fun config() {
         AlertDialog.Builder(this).setTitle("Config")
-            .setItems(arrayOf("Elegir banco SF2", "Búfer de audio", "Reiniciar salida de audio", "Historial",
+            .setItems(arrayOf("Elegir banco SF2", "Salida de audio", "Búfer de audio", "Reiniciar salida de audio", "Historial",
                 "Exportar canciones", "Importar canciones", "Detalle técnico")) { _, i ->
                 when (i) {
                     0 -> open(PICK_BANK)
-                    1 -> chooseBuffer()
-                    2 -> session.restartAudio()
-                    3 -> showLog()
-                    4 -> create("live-keys-canciones.json", "application/json", EXPORT_SONGS)
-                    5 -> open(IMPORT_SONGS)
-                    6 -> chooseHelp()
+                    1 -> chooseOutput()
+                    2 -> chooseBuffer()
+                    3 -> session.restartAudio()
+                    4 -> showLog()
+                    5 -> create("live-keys-canciones.json", "application/json", EXPORT_SONGS)
+                    6 -> open(IMPORT_SONGS)
+                    7 -> chooseHelp()
                 }
             }.show()
     }
@@ -520,6 +546,7 @@ class MainActivity : Activity() {
         const val EXPORT_LOG = 4
         const val TEST_KEY = 60
         const val AUDIBLE = 0.001f
+        const val METER = 4 // Segmentos por canal.
         val BUFFERS = listOf(1, 2, 3, 4, 6, 8)
     }
 }

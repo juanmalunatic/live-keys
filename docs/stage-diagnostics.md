@@ -49,6 +49,20 @@ Registrar equipo, cableado, nivel observado, prueba, resultado y limitación. So
 
 ## Historial (2026-12-29)
 
-Config → Historial muestra y exporta los eventos con hora: teclado conectado o perdido, salida activa, detenida, cambiada o congelada, cortes agrupados cada 5 s, carga alta, errores del sinte, bancos, PÁNICO, Probar y el motivo del cierre anterior según Android. Revisa el estado cada 0,5 s, también en segundo plano. La hora de salida y cortes puede tener ese retraso.
+Config → Historial muestra y exporta los eventos con hora: teclado conectado o perdido, salida activa, detenida, cambiada o congelada, cortes agrupados cada 5 s, carga alta, errores del sinte, bancos, PÁNICO, Probar y el motivo del cierre anterior según Android. También registra cada USB que entra o sale del cable, si Android lo entrega para usarlo, y un resumen por minuto tocado ("minuto bien" o "CON PROBLEMAS") con notas, cortes, carga y latencia estimada. Revisa el estado cada 0,5 s, también en segundo plano. La hora de salida y cortes puede tener ese retraso.
 
 Probado en el emulador: salida detenida y reanudada, teclado virtual retirado y caída de la app. El resto de las fallas se probó con lecturas simuladas. Sin probar con USB real.
+
+"Entrega confirmada" significa que Android informa que el audio avanza hacia el dispositivo. No prueba que la interfaz lo convierta en señal ni que haya algo enchufado al otro lado.
+
+### Otra app puede quitar el USB
+
+Según el código de Android, por MidiManager varias apps leen el mismo teclado a la vez. Pero una app con permiso sobre el USB puede tomarlo en exclusiva (`UsbDeviceConnection.claimInterface` con `force`) y desconectar el controlador del sistema. Vale para teclado e interfaz. No se sabe si MIDILive lo hace: probar en el teléfono. Live Keys se ofrece para abrirse al conectar un teclado, pero eso no le da exclusividad.
+
+## Ruido de fondo (2026-12-29)
+
+- **Sinte:** cero exacto sin notas, comprobado muestra por muestra en L0. No agrega ruido en reposo. Mientras suena, el SF2 puede traer ruido grabado en sus muestras.
+- **USB:** los datos son digitales; el hub no agrega soplido a la señal. Una falla ahí se oye como cortes o chasquidos.
+- **Alimentación y etapa analógica:** el ruido puede entrar por la corriente USB, bucles de tierra, la interfaz, cables o ganancias. La app no puede oírlo.
+
+Medición pendiente: comparar el ruido en silencio quitando un elemento a la vez (hub, cargador, cables), siempre con el mismo nivel de salida.

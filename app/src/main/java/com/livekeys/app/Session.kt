@@ -3,6 +3,9 @@ package com.livekeys.app
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -28,11 +31,12 @@ class Session private constructor(private val context: Context) {
     // Propio de cada equipo: no va con las canciones.
     private val settings = context.getSharedPreferences("equipo", Context.MODE_PRIVATE)
     private var lastOutput: Pair<Int, Output>? = null
+    private val usbManager: UsbManager? = context.getSystemService(UsbManager::class.java)
 
     val log = EventLog(context.filesDir)
     private val health = HealthMonitor(log::add)
+    val connections = Connections(log::add)
     val songs = Songs(context.filesDir)
-    val outputMonitor = OutputMonitor()
     /** Se lee y cambia en el hilo principal. */
     var loading = false
         private set
@@ -43,6 +47,28 @@ class Session private constructor(private val context: Context) {
         private set
     /** Se llama en el hilo principal cada vez que termina una carga. */
     var onBankLoaded: () -> Unit = {}
+
+    /** Conectadas ahora. Hilo principal, igual que `lostOutput` y `playback`. */
+    var outputs = emptyList<Output>()
+        private set
+    /** Salida que se desconectó mientras se usaba, hasta que se elija otra. */
+    var lostOutput: String? = null
+        private set
+    /** Última lectura del historial, con lo que Android dice haber entregado. */
+    var playback: NativeEngine.Status? = null
+        private set
+    @Volatile var requestedOutput: Output? = null
+        private set
+    val bestOutput get() = outputChoice.pick(outputs)
+    @Volatile var outputChoice = OutputChoice.entries.find { it.name == settings.getString("salida", null) } ?: OutputChoice.AUTO
+        private set
+
+    fun chooseOutput(choice: OutputChoice) {
+        outputChoice = choice
+        settings.edit().putString("salida", choice.name).apply()
+        log.add(HealthMonitor.OUTPUT, "elegida: ${choice.label}")
+        restartAudio()
+    }
 
     var bufferBursts = settings.getInt("rafagas", 2)
         set(value) {
@@ -58,9 +84,18 @@ class Session private constructor(private val context: Context) {
         NativeEngine.create(rate)
         NativeEngine.setBufferBursts(bufferBursts)
         audioManager.registerAudioDeviceCallback(object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(devices: Array<AudioDeviceInfo>) { lastOutput = null }
-            override fun onAudioDevicesRemoved(devices: Array<AudioDeviceInfo>) { lastOutput = null }
+            override fun onAudioDevicesAdded(devices: Array<AudioDeviceInfo>) = refreshOutputs()
+            override fun onAudioDevicesRemoved(devices: Array<AudioDeviceInfo>) {
+                refreshOutputs()
+                val used = requestedOutput ?: return
+                if (devices.none { it.id == used.id }) return
+                // Se detiene aunque Android quiera seguir por otro lado: nunca cambia de salida solo.
+                log.add(HealthMonitor.OUTPUT, "SE PERDIÓ ${used.name}: queda en silencio hasta que se elija otra")
+                lostOutput = used.name
+                loader.execute { if (requestedOutput?.id == used.id) NativeEngine.stopAudio() }
+            }
         }, main)
+        outputs = findOutputs()
         loadBank(null)
         connectMidi()
         watch()
@@ -93,16 +128,22 @@ class Session private constructor(private val context: Context) {
 
     /** Vigila también con la pantalla en segundo plano. */
     private fun watch() {
+        val now = SystemClock.elapsedRealtime()
+        connections.update(now, findUsb())
         // Null: cargando un banco, con el audio detenido a propósito.
         NativeEngine.statusForLog()?.let { s ->
-            health.update(SystemClock.elapsedRealtime(), HealthMonitor.Reading(
+            playback = s
+            val current = output(s.outputDeviceId)
+            health.update(now, HealthMonitor.Reading(
                 running = s.audioRunning,
-                output = output(s.outputDeviceId).name,
+                output = current.name,
                 format = "${s.sampleRate} Hz, ráfaga ${s.framesPerBurst}, búfer ${s.bufferFrames}, " +
                     "baja latencia ${if (s.lowLatency) "sí" else "no"}, exclusivo ${if (s.exclusive) "sí" else "no"}",
                 error = if (s.audioRunning) "" else NativeEngine.audioError(),
                 frames = s.framesRendered, xruns = s.xruns, renderErrors = s.renderErrors, load = s.load,
                 midiReading = if (midiName == null) null else s.midiOpen,
+                wanted = requestedOutput?.takeIf { s.audioRunning && it.id != s.outputDeviceId }?.name,
+                notes = s.noteOns, presented = s.presentedFrames, latencyMs = s.latencyMs,
             ))
         }
         main.postDelayed(::watch, WATCH_MS)
@@ -122,6 +163,7 @@ class Session private constructor(private val context: Context) {
 
     private fun load(source: Uri?) {
         val error = try {
+            prepareOutput()
             if (source != null) import(source)
             val usesBank = bankFile.exists()
             val file = if (usesBank) bankFile else demoFile()
@@ -157,7 +199,42 @@ class Session private constructor(private val context: Context) {
 
     fun restartAudio() {
         log.add(HealthMonitor.OUTPUT, "reinicio pedido por el usuario")
-        loader.execute { NativeEngine.startAudio() }
+        loader.execute {
+            val target = prepareOutput()
+            NativeEngine.startAudio()
+            if (target != null) main.post { lostOutput = null }
+        }
+    }
+
+    /** Elige con lo que está conectado en este momento. Llamar desde `loader`, antes de iniciar el audio. */
+    private fun prepareOutput(): Output? {
+        val target = outputChoice.pick(findOutputs())
+        requestedOutput = target
+        NativeEngine.setOutputDevice(target?.id ?: -1)
+        return target
+    }
+
+    private fun refreshOutputs() {
+        lastOutput = null
+        outputs = findOutputs()
+    }
+
+    private fun findOutputs() = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map(::describe)
+
+    private fun findUsb(): List<UsbItem> {
+        val devices = usbManager?.deviceList?.values.orEmpty()
+        if (devices.isEmpty()) return emptyList()
+        @Suppress("DEPRECATION") // Las variantes nuevas exigen API 33.
+        val midiKeys = midiManager?.devices.orEmpty().filter { it.outputPortCount > 0 }
+            .mapNotNull { it.properties.getParcelable<UsbDevice>(MidiDeviceInfo.PROPERTY_USB_DEVICE)?.deviceName }
+        val audioReady = outputs.any { it.kind == Output.Kind.USB }
+        return devices.map { device ->
+            fun has(subclass: Int) = (0 until device.interfaceCount).map(device::getInterface)
+                .any { it.interfaceClass == UsbConstants.USB_CLASS_AUDIO && it.interfaceSubclass == subclass }
+            UsbItem(device.deviceName, device.productName ?: "USB %04x:%04x".format(device.vendorId, device.productId),
+                midiReady = if (has(MIDI_STREAMING)) device.deviceName in midiKeys else null,
+                audioReady = if (has(AUDIO_STREAMING)) audioReady else null)
+        }
     }
 
     /** Nombre y tipo del dispositivo por el que Android dice que sale el audio. Se consulta solo si cambia. */
@@ -166,23 +243,22 @@ class Session private constructor(private val context: Context) {
         return findOutput(deviceId).also { if (it.kind != Output.Kind.UNKNOWN) lastOutput = deviceId to it }
     }
 
-    private fun findOutput(deviceId: Int): Output {
-        val device = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).find { it.id == deviceId }
-        return when (device?.type) {
-            null -> Output("Salida desconocida", Output.Kind.UNKNOWN)
-            AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY ->
-                Output(device.productName.toString(), Output.Kind.USB)
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> Output("Altavoz del teléfono", Output.Kind.SPEAKER)
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET ->
-                Output("Auriculares", Output.Kind.OTHER)
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET ->
-                Output("Bluetooth: ${device.productName}", Output.Kind.OTHER)
-            else -> Output(device.productName.toString(), Output.Kind.OTHER)
-        }
-    }
+    private fun findOutput(deviceId: Int) =
+        audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).find { it.id == deviceId }?.let(::describe)
+            ?: Output("Salida desconocida", Output.Kind.UNKNOWN, deviceId)
 
-    class Output(val name: String, val kind: Kind) {
-        enum class Kind { USB, SPEAKER, OTHER, UNKNOWN }
+    private fun describe(device: AudioDeviceInfo): Output {
+        val name = device.productName.toString()
+        return when (device.type) {
+            AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY ->
+                Output(name, Output.Kind.USB, device.id)
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_LINE_ANALOG ->
+                Output("Jack", Output.Kind.WIRED, device.id)
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> Output("Altavoz", Output.Kind.SPEAKER, device.id)
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET ->
+                Output("Bluetooth: $name", Output.Kind.OTHER, device.id)
+            else -> Output(name, Output.Kind.OTHER, device.id)
+        }
     }
 
     @Suppress("DEPRECATION") // La variante nueva exige API 33; el mínimo es 29.
@@ -242,6 +318,9 @@ class Session private constructor(private val context: Context) {
 
     companion object {
         private const val WATCH_MS = 500L
+        // Subclases USB de la clase audio.
+        private const val AUDIO_STREAMING = 2
+        private const val MIDI_STREAMING = 3
         @Volatile private var instance: Session? = null
 
         /**

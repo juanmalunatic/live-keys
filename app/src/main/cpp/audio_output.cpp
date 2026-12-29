@@ -4,8 +4,13 @@
 
 namespace livekeys {
 
-bool AudioOutput::start(int sampleRate) {
+bool AudioOutput::start(int sampleRate, int deviceId) {
     stop();
+    if (deviceId == kNoDevice) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        error_ = "la salida elegida no está conectada";
+        return false;
+    }
     std::shared_ptr<oboe::AudioStream> stream;
     oboe::AudioStreamBuilder builder;
     builder.setDirection(oboe::Direction::Output)
@@ -15,6 +20,7 @@ bool AudioOutput::start(int sampleRate) {
         ->setFormatConversionAllowed(true)
         ->setChannelCount(2)
         ->setChannelConversionAllowed(true)
+        ->setDeviceId(deviceId)
         ->setSampleRate(sampleRate)
         ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
         ->setUsage(oboe::Usage::Media)
@@ -94,6 +100,15 @@ OutputStatus AudioOutput::status() {
     const auto xruns = stream_->getXRunCount();
     if (xruns) s.xruns = xruns.value();
     return s;
+}
+
+AudioOutput::Playback AudioOutput::playback() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    Playback p;
+    if (!stream_) return p;
+    if (const auto stamp = stream_->getTimestamp(CLOCK_MONOTONIC)) p.frames = stamp.value().position;
+    if (const auto latency = stream_->calculateLatencyMillis()) p.latencyMs = latency.value();
+    return p;
 }
 
 }  // namespace livekeys

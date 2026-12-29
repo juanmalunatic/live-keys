@@ -93,6 +93,8 @@ void silence() {
     CHECK(s.framesRendered > 0);
     CHECK(s.renderErrors == 0);
     CHECK(s.peakLeft < kSilence && s.peakRight < kSilence);
+    // Ni una muestra distinta de cero: el sinte no agrega ruido de fondo.
+    for (float sample : r.render(0.5)) CHECK(sample == 0.0f);
 }
 
 void note() {
@@ -105,6 +107,7 @@ void note() {
     CHECK(s.peakLeft > kAudible && s.peakRight > kAudible);
     r.midi({0x90, 69, 0});
     r.checkSilent();
+    for (float sample : r.render(0.5)) CHECK(sample == 0.0f);
 }
 
 void pitch() {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clase 1 (audio), subclase 3 (MIDI): Android ofrece abrir Live Keys al conectar un teclado. -->
+<resources>
+    <usb-device class="1" subclass="3" />
+</resources>

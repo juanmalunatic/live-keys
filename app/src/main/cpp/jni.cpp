@@ -1,5 +1,6 @@
 #include <jni.h>
 
+#include <atomic>
 #include <mutex>
 #include <string>
 
@@ -28,6 +29,7 @@ struct Session {
     MidiInput midi{engine};
     // Tomado durante toda la carga de un banco, que puede tardar segundos.
     std::mutex loading;
+    std::atomic<int> outputDevice{oboe::kUnspecified};
 };
 
 Session* session = nullptr;
@@ -47,7 +49,9 @@ JNI_METHOD(void, create)(JNIEnv*, jobject, jint sampleRate) {
     if (!session) session = new Session(sampleRate);
 }
 
-JNI_METHOD(jboolean, startAudio)(JNIEnv*, jobject) { return session->audio.start(session->sampleRate); }
+JNI_METHOD(jboolean, startAudio)(JNIEnv*, jobject) { return session->audio.start(session->sampleRate, session->outputDevice); }
+// Se usa desde el próximo inicio. -1: ninguno disponible.
+JNI_METHOD(void, setOutputDevice)(JNIEnv*, jobject, jint id) { session->outputDevice = id; }
 JNI_METHOD(void, stopAudio)(JNIEnv*, jobject) { session->audio.stop(); }
 JNI_METHOD(void, setBufferBursts)(JNIEnv*, jobject, jint bursts) { session->audio.setBufferBursts(bursts); }
 
@@ -57,7 +61,7 @@ JNI_METHOD(jstring, loadSoundFont)(JNIEnv* env, jobject, jstring path) {
     std::string error;
     session->audio.stop();
     session->engine.loadSoundFont(toString(env, path), error);
-    session->audio.start(session->sampleRate);
+    session->audio.start(session->sampleRate, session->outputDevice);
     return error.empty() ? nullptr : env->NewStringUTF(error.c_str());
 }
 
@@ -106,6 +110,7 @@ JNI_METHOD(jdoubleArray, status)(JNIEnv* env, jobject, jboolean forLog) {
     if (!lock) return nullptr;
     const EngineStatus e = session->engine.takeStatus(!forLog);
     const OutputStatus o = session->audio.status();
+    const AudioOutput::Playback p = forLog ? session->audio.playback() : AudioOutput::Playback{};
     const jdouble values[] = {
         static_cast<jdouble>(e.midiMessages), static_cast<jdouble>(e.noteOns),
         static_cast<jdouble>(e.heldNotes), e.sustainDown ? 1.0 : 0.0,
@@ -115,7 +120,8 @@ JNI_METHOD(jdoubleArray, status)(JNIEnv* env, jobject, jboolean forLog) {
         o.running ? 1.0 : 0.0, static_cast<jdouble>(o.deviceId), static_cast<jdouble>(o.sampleRate),
         static_cast<jdouble>(o.framesPerBurst), static_cast<jdouble>(o.bufferFrames),
         static_cast<jdouble>(o.xruns), o.lowLatency ? 1.0 : 0.0, o.exclusive ? 1.0 : 0.0,
-        session->audio.takeLoad(forLog ? AudioOutput::kLog : AudioOutput::kScreen)};
+        session->audio.takeLoad(forLog ? AudioOutput::kLog : AudioOutput::kScreen),
+        static_cast<jdouble>(p.frames), p.latencyMs};
     const jsize count = static_cast<jsize>(sizeof(values) / sizeof(values[0]));
     jdoubleArray result = env->NewDoubleArray(count);
     env->SetDoubleArrayRegion(result, 0, count, values);

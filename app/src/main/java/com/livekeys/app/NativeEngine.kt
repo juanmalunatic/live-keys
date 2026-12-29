@@ -8,6 +8,8 @@ object NativeEngine {
     external fun create(sampleRate: Int)
     external fun startAudio(): Boolean
     external fun stopAudio()
+    /** Id de AudioDeviceInfo para el próximo inicio; -1 si no hay ninguno que sirva. */
+    external fun setOutputDevice(id: Int)
     /** Tamaño del búfer, en ráfagas del dispositivo. Se aplica sin cortar el audio. */
     external fun setBufferBursts(bursts: Int)
     /** Bloquea mientras carga: nunca desde el hilo de UI. Devuelve el error o null. */
@@ -47,6 +49,9 @@ object NativeEngine {
         val exclusive = v[18] != 0.0
         /** Peor callback desde la lectura anterior: 1 es todo el tiempo disponible. */
         val load = v[19].toFloat()
+        /** Solo en statusForLog: muestras que Android dice haber entregado al dispositivo, o -1. */
+        val presentedFrames = v[20].toLong()
+        val latencyMs = v[21].toFloat()
         val peak get() = maxOf(peakLeft, peakRight)
     }
 

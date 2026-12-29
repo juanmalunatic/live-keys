@@ -261,18 +261,85 @@ class DeviceTest {
         assertTrue(keyboard < computer && computer < virtual)
     }
 
-    @Test fun salidaSoloAlertaSiSeCortaOSePierdeLaInterfaz() {
-        val speaker = Session.Output("Altavoz", Session.Output.Kind.SPEAKER)
-        val usb = Session.Output("Scarlett", Session.Output.Kind.USB)
-        val monitor = OutputMonitor()
-        assertEquals(OutputMonitor.Alert.NONE, monitor.update(true, speaker).alert)
-        assertEquals(OutputMonitor.Alert.NONE, monitor.update(true, usb).alert)
-        assertEquals(OutputMonitor.Alert.STOPPED, monitor.update(false, speaker).alert)
-        assertEquals(OutputMonitor.Alert.USB_LOST, monitor.update(true, speaker).alert)
-        assertEquals(OutputMonitor.Alert.NONE, monitor.update(true, usb).alert) // Volvió sola.
-        assertEquals(OutputMonitor.Alert.USB_LOST, monitor.update(true, speaker).alert)
-        monitor.acknowledge()
-        assertEquals(OutputMonitor.Alert.NONE, monitor.update(true, speaker).alert)
+    private val scarlett = Output("Scarlett", Output.Kind.USB, 5)
+    private val jack = Output("Jack", Output.Kind.WIRED, 4)
+    private val speaker = Output("Altavoz", Output.Kind.SPEAKER, 3)
+
+    @Test fun salidaSeEligePorPrioridadONoSeElige() {
+        val bluetooth = Output("BT", Output.Kind.OTHER, 9)
+        val all = listOf(bluetooth, speaker, jack, scarlett)
+        assertEquals(scarlett, OutputChoice.AUTO.pick(all))
+        assertEquals(jack, OutputChoice.AUTO.pick(all - scarlett))
+        assertEquals(speaker, OutputChoice.AUTO.pick(listOf(bluetooth, speaker)))
+        assertEquals(jack, OutputChoice.WIRED.pick(all))
+        assertEquals("Pedir USB nunca cae al altavoz", null, OutputChoice.USB.pick(all - scarlett))
+    }
+
+    @Test fun recuadroDeSalidaDiceQuePasaYQueHacer() {
+        fun alert(advancing: Boolean, current: Output, requested: Output?, best: Output?, lost: String? = null) =
+            OutputView.of(advancing, current, requested, best, lost)
+        assertEquals(OutputView.Alert.NONE, alert(true, scarlett, scarlett, scarlett).alert)
+        assertEquals(OutputView.Alert.BETTER_AVAILABLE, alert(true, speaker, speaker, scarlett).alert)
+        assertEquals(OutputView.Alert.WRONG, alert(true, speaker, scarlett, scarlett).alert)
+        val lost = alert(false, speaker, scarlett, speaker, "Scarlett")
+        assertEquals("SE PERDIÓ Scarlett", lost.title)
+        assertEquals("Toca para usar: Altavoz", lost.detail)
+        assertEquals("Conecta la salida elegida", alert(false, speaker, null, null).detail)
+    }
+
+    @Test fun salidaElegidaQueNoEstaQuedaEnSilencio() {
+        val previous = session.outputChoice
+        try {
+            instrumentation.runOnMainSync { session.chooseOutput(OutputChoice.USB) }
+            waitFor("silencio sin USB") { !it.audioRunning }
+            val end = SystemClock.elapsedRealtime() + 3000 // Cerrar el stream toma un momento.
+            while ("elegida no está" !in NativeEngine.audioError() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(20)
+            assertTrue(NativeEngine.audioError(), "elegida no está" in NativeEngine.audioError())
+        } finally {
+            instrumentation.runOnMainSync { session.chooseOutput(OutputChoice.AUTO) }
+        }
+        val status = waitFor("salida de vuelta") { it.audioRunning }
+        assertEquals("Android dio la salida pedida", session.requestedOutput!!.id, status.outputDeviceId)
+        instrumentation.runOnMainSync { if (previous != OutputChoice.AUTO) session.chooseOutput(previous) }
+    }
+
+    @Test fun conexionesSeparanCableDeDisponible() {
+        val events = mutableListOf<String>()
+        val connections = Connections { link, message -> events += "$link: $message" }
+        var now = 0L
+        fun step(vararg items: UsbItem): List<String> { now += 1000; events.clear(); connections.update(now, items.toList()); return events.toList() }
+        fun piano(ready: Boolean) = UsbItem("a", "Casio", midiReady = ready, audioReady = null)
+        fun box(ready: Boolean) = UsbItem("b", "Scarlett", midiReady = null, audioReady = ready)
+        assertEquals("🎹 no conectado\n🎛️ no conectada" to null, connections.view(null, listOf(speaker)))
+        assertEquals(listOf("USB: en el cable: Casio (MIDI)"), step(piano(false)))
+        assertTrue(connections.view(null, emptyList()).first.startsWith("🎹 Casio…"))
+        assertEquals(listOf("USB: disponible: Casio"), step(piano(true)))
+        step(piano(true), box(true))
+        assertEquals("🎹 Casio ✓\n🎛️ Scarlett ✓" to Connections.Link.READY, connections.view("Casio", listOf(speaker, scarlett)))
+        repeat(3) { assertEquals(emptyList<String>(), step(piano(false), box(true))) }
+        assertTrue(step(piano(false), box(true)).single().startsWith("USB: NO DISPONIBLE como teclado: Casio"))
+        // Aunque haya otro teclado (el virtual), el físico sin acceso debe verse.
+        val (text, state) = connections.view("Teclado virtual", listOf(scarlett))
+        assertTrue("Casio: NO DISPONIBLE" in text)
+        assertEquals(Connections.Link.UNAVAILABLE, state)
+        assertEquals(listOf("USB: SALIÓ del cable: Scarlett"), step(piano(false)))
+        assertEquals(listOf("USB: disponible: Casio"), step(piano(true)))
+    }
+
+    @Test fun historialDejaConstanciaDeQueTodoFueBien() {
+        val events = mutableListOf<String>()
+        val monitor = HealthMonitor { _, message -> events += message }
+        fun read(second: Int, notes: Long, presented: Long, wanted: String? = null) = monitor.update(second * 1000L, HealthMonitor.Reading(
+            true, "Scarlett", "", "", second.toLong(), 0, 0, 0.12f, true, wanted, notes, presented, 21f))
+        for (s in 0..60) read(s, s.toLong(), s.toLong())
+        assertEquals("minuto bien: 60 notas hacia Scarlett · cortes 0 · carga máxima 12 % · latencia estimada 21 ms", events.last())
+        events.clear()
+        for (s in 61..120) read(s, 60, s.toLong())
+        assertTrue("Sin tocar no hay nada que anotar", events.isEmpty())
+        for (s in 121..125) read(s, 60, 120)
+        assertEquals(listOf("NO LLEGA: Android no informa avance hacia Scarlett"), events.toList())
+        read(126, 60, 126, wanted = "Otra")
+        assertTrue(events.any { it.startsWith("Android NO DIO la salida pedida (Otra)") })
     }
 
     @Test fun probarFuncionaAlVolverAEntrar() {
