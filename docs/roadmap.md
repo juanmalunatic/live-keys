@@ -22,9 +22,11 @@ Núcleo con FluidSynth, salida Oboe propia y MIDI; canciones con 4 tonos; volume
 4. **Ensayo largo** 🖥️ 📱. Horas tocando sin cortes, notas colgadas ni aumento de memoria. Primero desatendido en L1.
 5. **Interrupciones** 📱. Llamadas, notificaciones y otras apps con sonido durante el uso.
 6. **Cambio de canción sin abrir una lista** 🖥️. Anterior/siguiente u otra forma cómoda en vivo. Incluye definir qué pasa con más de 4 tonos.
-7. **Recorrido por SF2-4You y MIDILIVE** 📱. El responsable navega en su teléfono; un script guarda solo el texto de cada pantalla nueva, sin repetidas, fuera del repo. Se lee un resumen al final. Capturas solo si la app no deja leer el texto. Resultado: tabla de funciones para copiar, mejorar o descartar. Falta preparar el script.
+7. **Recorrido por SF2-4You y MIDILIVE** 📱. El responsable navega en su teléfono; un script guarda solo el texto de cada pantalla nueva, sin repetidas, fuera del repo. Se lee un resumen al final. Capturas solo si la app no deja leer el texto. Resultado: tabla de funciones para copiar, mejorar o descartar, incluidas las preguntas de [expression.md](expression.md). Falta preparar el script.
 8. **Splits, capas y transposición** 🖥️. Definir alcance con el punto 7. Preguntar antes si alguna canción actual usa dos sonidos a la vez o el teclado dividido: si es así, sube de prioridad.
 9. **Comparación con SF2-4You** 🎹. Latencia de extremo a extremo, jitter, cortes, CPU y RAM con el mismo SF2, controlador y salida. Anotar método y condiciones.
+
+**Expresividad y efectos** 🖥️ 📱: lista y orden en [expression.md](expression.md). Espera al núcleo, salvo su primer punto (expresión y modulación pegadas), que es confiabilidad.
 
 ## Antes de un concierto
 

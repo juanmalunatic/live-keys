@@ -22,6 +22,7 @@ Ruta prevista: Android Views + Kotlin mínimo → Android MIDI/AMidi → C++17/N
 - [Decisiones y estado actual](docs/decisions-and-status.md): investigaciones de apps existentes, antecedentes y relación con el banco KehoeKeys.
 - [Diagnóstico de escenario](docs/stage-diagnostics.md): requisito incorporado tras una falla real de salida de audio; delimita lo que la app puede y no puede comprobar.
 - [Interfaz de directo](docs/ui.md): mockup inicial y decisiones de pantalla.
+- [Expresividad y efectos](docs/expression.md): lista de deseos, orden y qué mirar en otras apps.
 - [Backlog priorizado](docs/roadmap.md): qué sigue, por qué y cuándo se da por listo.
 - [AGENTS.md](AGENTS.md): reglas para agentes de código y metodología de auditoría.
 
