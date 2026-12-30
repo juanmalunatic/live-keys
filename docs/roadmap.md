@@ -14,7 +14,7 @@ Actualizado el 2026-12-29. Rama `m0a-core`; el recorrido de apps está en commit
 
 **Sigue, en este orden:**
 
-1. **Escucha del responsable** 📱 con `tools/listen.ps1 -Phone -Case acorde` (también `pedal`, `expresion` y `volumen`). El guion dice qué debe oírse. Cerrar antes las apps que escuchen el teclado virtual, como SF2-4You.
+1. **Escucha del responsable** 📱 de a una prueba: decirle qué va a sonar, esperar unos 20 s y tocar. `tools/listen.ps1 -Phone -Case acorde -From 0:3 -To 0:11 -Gain 3` ya sonó y falta su confirmación final; siguen `pedal`, `expresion` y `volumen`. Usar sonidos bien distintos. Cerrar antes las apps que escuchen el teclado virtual, como SF2-4You.
 2. **Equipo real** 🎹: punto 2 de "Ahora". El responsable no tiene piano a mano; preguntar por la Scarlett y el adaptador OTG.
 3. **Canción anterior y siguiente** 🖥️: punto 6.
 
@@ -38,7 +38,7 @@ Núcleo con FluidSynth, salida Oboe propia y MIDI; canciones con 4 tonos; volume
 
 3. **Corriente y ruido** 🎹. Probar un hub USB-C con entrada de carga (PD) para alimentar teléfono, teclado y Scarlett a la vez; confirmar que el A35 carga mientras usa USB. Medir el ruido de fondo con y sin cargador, según [stage-diagnostics.md](stage-diagnostics.md).
 4. **Ensayo largo** 🖥️ 📱. Horas tocando sin cortes, notas colgadas ni aumento de memoria. Primero desatendido en L1.
-5. **Interrupciones** 📱. Llamadas, notificaciones y otras apps con sonido durante el uso.
+5. **Interrupciones** 📱. Llamadas, notificaciones y otras apps con sonido durante el uso. Incluye desbloquear el teléfono: hubo 15 cortes en ese momento.
 6. **Cambio de canción sin abrir una lista** 🖥️. Anterior/siguiente u otra forma cómoda en vivo. Incluye definir qué pasa con más de 4 tonos y anterior/siguiente por CC. Las notas sostenidas ya están resueltas.
 7. **Recorrido por SF2-4You y MIDILIVE:** hecho el 2026-12-29. Ver la [comparación](app-survey.md). Quedan pantallas sin abrir, listadas en cada documento.
 8. **Lista de deseos, sin prioridad:** teclado dividido, capas y transposición. Hoy ninguna canción los necesita (respuesta del responsable, 2026-12-29).

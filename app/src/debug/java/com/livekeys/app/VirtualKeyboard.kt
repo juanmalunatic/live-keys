@@ -36,7 +36,8 @@ class VirtualKeyboard : MidiDeviceService() {
 /**
  * Toca un guion con tiempos exactos y anota en logcat (etiqueta LiveKeysGuion) lo que generó el sinte.
  * Pasos separados por ";": bytes MIDI en hexadecimal, `tono N volumen` (N: 1 a 4, de la canción actual),
- * `panico`, `espera ms`. No guarda nada: al terminar repone el tono y su volumen.
+ * `sonido banco:programa volumen`, `ganancia N` (para altavoces débiles), `panico`, `espera ms`.
+ * No guarda nada: al terminar repone el tono, su volumen y el volumen global.
  */
 object Script {
     private const val TAG = "LiveKeysGuion"
@@ -66,6 +67,8 @@ object Script {
                 Handler(Looper.getMainLooper()).post {
                     val tone = session.songs.song.tones[session.songs.activeTone]
                     NativeEngine.selectTone(tone.bank, tone.program, tone.volume * 127 / 100)
+                    val level = session.songs.masterVolume / 100f
+                    NativeEngine.setGain(level * level) // Como MainActivity.applyVolume.
                     NativeEngine.panic()
                     running = false
                 }
@@ -79,8 +82,10 @@ object Script {
         when (words[0]) {
             "espera" -> return measure(words[1].toLong())
             "panico" -> NativeEngine.panic()
-            "tono" -> {
-                val (bank, program) = tones[words[1].toInt() - 1]
+            "ganancia" -> NativeEngine.setGain(words[1].toFloat())
+            "tono", "sonido" -> {
+                val (bank, program) = if (words[0] == "tono") tones[words[1].toInt() - 1]
+                    else words[1].split(":").let { it[0].toInt() to it[1].toInt() }
                 check(NativeEngine.selectTone(bank, program, words[2].toInt() * 127 / 100)) { "el banco no tiene ese sonido" }
             }
             else -> check(VirtualKeyboard.send(*words.map { it.toInt(16) }.toIntArray())) { "teclado virtual sin conexión" }
@@ -108,6 +113,10 @@ object Script {
 class MidiCommand : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.getBooleanExtra("cortar", false)) return NativeEngine.stopAudio()
+        if (intent.getBooleanExtra("sonidos", false)) {
+            resultData = NativeEngine.listPresets().joinToString("; ") { "${it.bank}:${it.program} ${it.name}" }
+            return
+        }
         intent.getStringExtra("guion")?.let { resultData = Script.start(context, it, intent.getStringExtra("id").orEmpty()) ?: "tocando"; return }
         val hex = intent.getStringExtra("hex") ?: return
         val bytes = hex.trim().split(" ").map { it.toInt(16) }.toIntArray()
