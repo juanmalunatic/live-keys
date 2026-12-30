@@ -1,35 +1,59 @@
-# Recorrido automático de SF2-4You y MIDILIVE
+# SF2-4You y MIDILIVE: comparación
 
-Plan del 2026-12-29; sin ejecutar. El responsable pidió que lo haga el agente y que cubra **todas** las pantallas.
+Recorrido hecho por el agente el 2026-12-29 en el A35, con un script por ADB que lee los textos de cada pantalla. Detalle de cada app:
 
-Paquetes en el A35: `com.darwinsalinas.sf24you` y `com.app.midilive`.
+- [SF2-4You 0.1.15](reference-sf2-4you.md)
+- [MIDILIVE 1.34.7](reference-midilive.md)
 
-## Objetivo
+Son referencias de funcionalidad, no diseños a copiar. Se leyeron pantallas; **no se midió sonido, latencia ni estabilidad**. No se abrió todo: cada documento termina con su lista "Sin visitar". Volcados y capturas quedaron fuera del repo.
 
-Saber qué funciones tienen, cómo se llega a ellas y qué conviene copiar, mejorar o descartar. Son referencias de funcionalidad, no diseños a copiar. Las preguntas sobre controles y efectos están en [expression.md](expression.md).
+## Tabla
 
-## Cómo
+La última columna es una propuesta del agente, por confirmar.
 
-1. Con el teléfono libre, desbloqueado y conectado, abrir cada app y comprobar si `uiautomator dump` lee sus textos y botones.
-2. Si los lee: un script en el PC recorre la app solo. En cada pantalla guarda textos, botones y el camino para llegar, reconoce las repetidas, desplaza las listas y vuelve atrás. Lleva la cuenta de lo que falta y puede continuar si se interrumpe.
-3. Si no los lee (interfaz dibujada, juego, WebView): captura de cada pantalla nueva, sin repetidas, y recorrido guiado mirando solo esas.
-4. Al final, el script entrega un resumen corto. El agente lee el resumen, no los volcados completos.
-5. Comprobar la cobertura: listar lo que no se abrió y por qué. No decir "todas" si quedó algo fuera.
+| Función | SF2-4You | MIDILIVE | Live Keys |
+|---|---|---|---|
+| Cambiar de escena | 2 toques; 16 pads | Barra en la pantalla de tocar | Ya está: 1 toque, 4 tonos por canción |
+| Cambiar por controlador | Un CC por escena | CC anterior y siguiente | **Copiar** anterior/siguiente |
+| Notas al cambiar de escena | No lo dice | Se apagan en un tiempo configurable (120 ms) | **Copiar la idea**; decisión abierta |
+| Si se pierde la salida | Vuelve sola al altavoz | No se vio | **Descartar**: se espera y se reabre |
+| Pánico | Siempre a la vista | No se vio | Ya está |
+| CC1 y CC11 | CC1 solo en el manual; CC11 no se vio | Ignorar cada uno, por instrumento | Primero restablecerlos; ignorarlos, después |
+| Aftertouch | No se vio | Apagado de fábrica | **Revisar**: hoy llega al sinte |
+| Capas | 8 | Varias; límite gratis sin ver | Según lo que pidan las canciones |
+| Splits | Nota mínima y máxima | Igual | **Copiar** si hacen falta |
+| Transposición | Octavas, por capa | Semitonos, global y por instrumento | **Copiar** la de semitonos |
+| Reverb | 3 controles, por capa | Ambiente y mezcla; 0 % en el ejemplo | **Copiar** la simple: ambiente y cantidad |
+| Brillo (filtro) | Corte y resonancia | Corte, asignable a una perilla | Experimento ya previsto |
+| Chorus | Sí | No se vio | Solo si una canción lo pide |
+| Curva de toque | No se vio | Por teclado, con asistentes | Después; una curva simple alcanza |
+| Asignar controles | Escenas y acordes | Casi todo | Solo lo que se use en vivo |
+| Exportar | No se vio | Por proyecto | Ya está |
+| Chequeo antes de tocar | No | Volumen, brillo, No molestar, avión, temperatura | **Mejorar**: avisar, sin cambiar el volumen solo |
+| Estado del audio | CPU y RAM | Búfer pedido y real, ráfaga, cortes | Ya está, con estado por tramo |
+| Metrónomo, notas, pads, grabador, acordes | Acordes | Los demás | Descartar por ahora |
 
-Primero una app completa y después la otra. Empezar por SF2-4You.
+## Búfer y latencia que muestra cada una
 
-## Reglas
+| App | Búfer | Lo que muestra | Observación |
+|---|---|---|---|
+| SF2-4You | 1024 → 1056 muestras | 22 ms | Valor recomendado y en uso |
+| MIDILIVE | 128 → 768 muestras | "Unos 4.0 ms" | Cuenta un bloque de 192; el búfer real son 16 ms |
+| Live Keys | 192 muestras | 4 ms de búfer; 5 ms estimados por Android | Del [registro de pruebas](test-log.md) |
 
-- **No perder nada del responsable.** SF2-4You tiene 14 escenas configuradas y no se encontró cómo exportarlas. Antes de recorrerla, anotar su configuración para poder comparar al final.
-- No pulsar borrar, restablecer, guardar, sobrescribir, renombrar, comprar, suscribirse, iniciar sesión, compartir ni enviar. Esas pantallas se anotan y se cancelan. Ante un botón sin texto o dudoso, no pulsarlo y listarlo.
-- Tocar un control puede cambiar un valor en el acto: registrar deslizadores e interruptores sin moverlos. Si hace falta moverlos, preguntar antes.
-- No salir de la app: si se abre otra (navegador, tienda, archivos, permisos), volver atrás y anotarlo. No aceptar permisos.
-- No desinstalar, borrar datos ni actualizar las apps.
-- Volcados y capturas, fuera del repo, que es público: pueden incluir nombres del banco, canciones o cuentas. Al repo va solo la tabla, sin capturas ni datos privados.
-- Cerrar Live Keys antes, para que no compita por el audio ni el MIDI.
+Son cifras de búfer de cada app con ajustes distintos, no una comparación de latencia de extremo a extremo. Para eso sigue el punto 9 del [backlog](roadmap.md).
 
-## Resultado
+## Respuestas a [expression.md](expression.md)
 
-Una tabla en este documento: función · SF2-4You · MIDILIVE · toques para llegar · Live Keys (ya está, copiar, mejorar, descartar). Más el búfer y la latencia que muestre cada una.
+- **Acceso:** ninguna mostró controles de expresión o modulación en la pantalla de tocar. Los efectos están a 2 toques en SF2-4You y a 1 en MIDILIVE.
+- **Forma:** deslizadores en ambas. No se vio ninguna rueda ni control que vuelva solo al centro.
+- **Dónde se guardan:** por capa o instrumento, más los del master en MIDILIVE. Ninguna aclara si los efectos cambian con la escena.
+- **Asignar a perillas:** en MIDILIVE volumen, EQ, cutoff, pan y más, pero no reverb. En SF2-4You no se vio para efectos.
+- **Expresión en cero:** ninguna muestra que avise cuando el silencio viene de ahí.
 
-*Listo cuando:* están las dos apps, la lista de lo no visitado y la configuración de SF2-4You igual que al empezar.
+## Qué cambia en el backlog
+
+1. **Nada desplaza a la confiabilidad.** El siguiente paso sigue siendo restablecer CC1 y CC11.
+2. Al hacer "Cambio de canción sin abrir una lista", incluir anterior y siguiente por CC.
+3. Definir la transición entre tonos: con un tiempo corto, las notas no se cortan en seco.
+4. Al hacer el chequeo previo, tomar la lista de MIDILIVE, avisando en vez de cambiar.

@@ -6,17 +6,16 @@ Leyenda: 🖥️ se puede hacer sin teléfono · 📱 necesita el A35 · 🎹 ne
 
 ## Retomar aquí
 
-Actualizado el 2026-12-29. Rama `m0a-core`, al día con GitHub. Commits locales; no hacer push sin que el responsable lo pida.
+Actualizado el 2026-12-29. Rama `m0a-core`; el recorrido de apps está en commits locales, sin subir. No hacer push sin que el responsable lo pida.
 
-**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md).
+**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md). Recorrido de [SF2-4You](reference-sf2-4you.md) y [MIDILIVE](reference-midilive.md), con su [comparación](app-survey.md).
 
 **Sigue, en este orden:**
 
-1. **Recorrido automático de SF2-4You y MIDILIVE** 📱. Plan en [app-survey.md](app-survey.md). Lo hace el agente, no el responsable. Antes de empezar, confirmar que el teléfono está libre y conectado.
-2. **Expresión y modulación pegadas** 🖥️: primer punto de [expression.md](expression.md). Si el teléfono no está disponible, empezar por aquí.
-3. **Equipo real** 🎹: punto 2 de "Ahora". El responsable no tiene piano a mano; preguntar por la Scarlett y el adaptador OTG.
+1. **Expresión y modulación pegadas** 🖥️: primer punto de [expression.md](expression.md).
+2. **Equipo real** 🎹: punto 2 de "Ahora". El responsable no tiene piano a mano; preguntar por la Scarlett y el adaptador OTG.
 
-**Pendiente de respuesta:** qué controles tiene el teclado que se usa en vivo (rueda, perillas, entrada para pedal).
+**Pendiente de respuesta:** confirmar la última columna de [app-survey.md](app-survey.md); qué controles tiene el teclado que se usa en vivo (rueda, perillas, entrada para pedal).
 
 **Forma de trabajo:** español, corto y simple; un paso a la vez; pocos tokens. Lo manual y rápido en el teléfono se le pide al responsable; lo repetitivo lo hace un script.
 
@@ -37,8 +36,8 @@ Núcleo con FluidSynth, salida Oboe propia y MIDI; canciones con 4 tonos; volume
 3. **Corriente y ruido** 🎹. Probar un hub USB-C con entrada de carga (PD) para alimentar teléfono, teclado y Scarlett a la vez; confirmar que el A35 carga mientras usa USB. Medir el ruido de fondo con y sin cargador, según [stage-diagnostics.md](stage-diagnostics.md).
 4. **Ensayo largo** 🖥️ 📱. Horas tocando sin cortes, notas colgadas ni aumento de memoria. Primero desatendido en L1.
 5. **Interrupciones** 📱. Llamadas, notificaciones y otras apps con sonido durante el uso.
-6. **Cambio de canción sin abrir una lista** 🖥️. Anterior/siguiente u otra forma cómoda en vivo. Incluye definir qué pasa con más de 4 tonos.
-7. **Recorrido por SF2-4You y MIDILIVE** 📱. Lo hace un script por ADB, no el responsable (cambio del 2026-12-29). Plan y reglas en [app-survey.md](app-survey.md). Resultado: tabla de funciones para copiar, mejorar o descartar, incluidas las preguntas de [expression.md](expression.md).
+6. **Cambio de canción sin abrir una lista** 🖥️. Anterior/siguiente u otra forma cómoda en vivo. Incluye definir qué pasa con más de 4 tonos, anterior/siguiente por CC y cómo se apagan las notas al cambiar.
+7. **Recorrido por SF2-4You y MIDILIVE:** hecho el 2026-12-29. Ver la [comparación](app-survey.md). Quedan pantallas sin abrir, listadas en cada documento.
 8. **Splits, capas y transposición** 🖥️. Definir alcance con el punto 7. Preguntar antes si alguna canción actual usa dos sonidos a la vez o el teclado dividido: si es así, sube de prioridad.
 9. **Comparación con SF2-4You** 🎹. Latencia de extremo a extremo, jitter, cortes, CPU y RAM con el mismo SF2, controlador y salida. Anotar método y condiciones.
 
@@ -47,7 +46,7 @@ Núcleo con FluidSynth, salida Oboe propia y MIDI; canciones con 4 tonos; volume
 ## Antes de un concierto
 
 10. **Comprobar la salida física L/R de la Scarlett** 🎹, según [stage-diagnostics.md](stage-diagnostics.md).
-11. **Chequeo antes de tocar:** teclado, sonido, salida, cortes y batería; más lista de montaje y plan de contingencia.
+11. **Chequeo antes de tocar:** teclado, sonido, salida, cortes y batería; más lista de montaje y plan de contingencia. Lista de partida en [reference-midilive.md](reference-midilive.md#checklist-de-escenario).
 12. **Moto G32** 📱, el más limitado: importar allí las canciones del A35 y repetir las medidas.
 13. **Licencias** 🖥️: revisar dependencias y atribución antes de pasar la APK al compañero de banda.
 14. **Ensayo completo** 🎹 con fallas simuladas.
