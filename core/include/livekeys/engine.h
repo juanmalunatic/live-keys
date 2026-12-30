@@ -20,8 +20,8 @@ struct EngineConfig {
     double sampleRate = 48000.0;
     int polyphony = 128;
     float gain = 0.5f;
-    // Un solo teclado: todo entra por el canal 0 y se ignoran los cambios de
-    // programa y banco que envía el controlador; el tono lo elige la app.
+    // Un solo teclado: no importa su canal y se ignoran los cambios de programa y
+    // banco que envía; el tono lo elige la app con selectTone().
     bool singleChannel = false;
 };
 
@@ -39,7 +39,7 @@ struct EngineStatus {
     uint64_t noteOffs = 0;
     int heldNotes = 0;
     bool sustainDown = false;
-    // Canal 0, de 0 a 127. En cero no suena nada aunque lleguen notas.
+    // Del tono actual, de 0 a 127. En cero no suena nada aunque lleguen notas.
     int volume = 0;      // CC7: lo fija el tono, pero una perilla puede moverlo.
     int expression = 0;  // CC11
     // Síntesis
@@ -70,12 +70,17 @@ public:
 
     void handleMidi(const uint8_t* bytes, size_t size);
     bool selectProgram(int channel, int bank, int program);
+    // Tono para lo que se toque desde ahora. Lo que ya suena sigue igual, con su sonido y
+    // su volumen, hasta soltar la tecla o el pedal. Requiere singleChannel.
+    bool selectTone(int bank, int program, int volume);
+    // Volumen del tono actual, también para lo que está sonando.
+    void setToneVolume(int volume);
     std::vector<PresetInfo> presets();
     void setGain(float gain);
     // Volumen del canal, 0-127 (CC7). PÁNICO vuelve a este valor.
     void setChannelVolume(int channel, int volume);
     // Nota de prueba. No cuenta como actividad MIDI: es evidencia de otro tramo.
-    void testNote(int channel, int key, int velocity);
+    void testNote(int key, int velocity);
 
     // Para una desconexión MIDI: suelta teclas, pedales y perillas; las colas terminan solas.
     void releaseAll();
@@ -93,6 +98,9 @@ public:
 
 private:
     void dispatch(MidiMessage message);
+    void send(int channel, const MidiMessage& message);
+    void setVolume(int channel, int volume);
+    int freeChannel() const;
     void releaseControls();
 
     struct SettingsDeleter { void operator()(_fluid_hashtable_t* p) const; };
@@ -107,6 +115,10 @@ private:
     std::bitset<kChannels * 128> held_;
     std::bitset<kChannels> sustain_;
     std::array<int, kChannels> volume_;
+    // singleChannel: cada tono elegido usa un canal del sinte distinto al anterior.
+    int current_ = 0;
+    int testChannel_ = 0;
+    std::array<uint8_t, 128> noteChannel_{};  // Dónde empezó cada tecla.
     int soundFontId_ = -1;
     uint64_t midiMessages_ = 0;
     uint64_t noteOns_ = 0;

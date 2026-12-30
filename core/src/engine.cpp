@@ -82,47 +82,92 @@ void Engine::dispatch(MidiMessage m) {
         const bool bankSelect = m.type() == 0xB0 && (m.data1 == 0 || m.data1 == 32);
         if (m.type() == 0xC0 || bankSelect) return;
     }
-    fluid_synth_t* synth = synth_.get();
     const int channel = m.channel();
     const size_t note = static_cast<size_t>(channel) * 128 + m.data1;
+    const bool noteOn = m.type() == 0x90 && m.data2 > 0;  // Con velocidad 0 equivale a Note Off.
+    const bool noteOff = m.type() == 0x80 || (m.type() == 0x90 && m.data2 == 0);
 
-    switch (m.type()) {
-        case 0x90:
-            if (m.data2 > 0) {
-                ++noteOns_;
-                held_.set(note);
-                fluid_synth_noteon(synth, channel, m.data1, m.data2);
-                break;
-            }
-            [[fallthrough]];  // Note On con velocidad 0 equivale a Note Off.
-        case 0x80:
-            ++noteOffs_;
-            held_.reset(note);
-            fluid_synth_noteoff(synth, channel, m.data1);
-            break;
-        case 0xA0:
-            fluid_synth_key_pressure(synth, channel, m.data1, m.data2);
-            break;
-        case 0xB0:
-            if (m.data1 == 64) sustain_.set(channel, m.data2 >= 64);
-            if (m.data1 == 121) sustain_.reset(channel);  // Reset All Controllers.
-            if (m.data1 == 120 || m.data1 >= 123) {       // All Sound/Notes Off.
-                for (size_t k = 0; k < 128; ++k) held_.reset(static_cast<size_t>(channel) * 128 + k);
-            }
-            fluid_synth_cc(synth, channel, m.data1, m.data2);
-            break;
-        case 0xC0:
-            fluid_synth_program_change(synth, channel, m.data1);
-            break;
-        case 0xD0:
-            fluid_synth_channel_pressure(synth, channel, m.data1);
-            break;
-        case 0xE0:
-            fluid_synth_pitch_bend(synth, channel, m.data1 | (m.data2 << 7));
-            break;
-        default:
-            break;
+    if (noteOn) {
+        ++noteOns_;
+        // Tecla repetida sin soltar: si quedó en otro tono, nadie más la soltaría.
+        if (singleChannel_ && held_.test(note) && noteChannel_[m.data1] != current_) {
+            fluid_synth_noteoff(synth_.get(), noteChannel_[m.data1], m.data1);
+        }
+        held_.set(note);
+        noteChannel_[m.data1] = static_cast<uint8_t>(current_);
+    } else if (noteOff) {
+        ++noteOffs_;
+        held_.reset(note);
+    } else if (m.type() == 0xB0) {
+        if (m.data1 == 64) sustain_.set(channel, m.data2 >= 64);
+        if (m.data1 == 121) sustain_.reset(channel);  // Reset All Controllers.
+        if (m.data1 == 120 || m.data1 >= 123) {       // All Sound/Notes Off.
+            for (size_t k = 0; k < 128; ++k) held_.reset(static_cast<size_t>(channel) * 128 + k);
+        }
     }
+
+    if (!singleChannel_) {
+        send(channel, m);
+    } else if (noteOn || noteOff || m.type() == 0xA0) {
+        send(noteChannel_[m.data1], m);
+    } else {
+        // Pedales y ruedas valen para lo que suena y para el próximo tono.
+        for (int c = 0; c < kChannels; ++c) send(c, m);
+    }
+}
+
+void Engine::send(int channel, const MidiMessage& m) {
+    fluid_synth_t* synth = synth_.get();
+    switch (m.type()) {
+        case 0x80: fluid_synth_noteoff(synth, channel, m.data1); break;
+        case 0x90:
+            if (m.data2 > 0) fluid_synth_noteon(synth, channel, m.data1, m.data2);
+            else fluid_synth_noteoff(synth, channel, m.data1);
+            break;
+        case 0xA0: fluid_synth_key_pressure(synth, channel, m.data1, m.data2); break;
+        case 0xB0: fluid_synth_cc(synth, channel, m.data1, m.data2); break;
+        case 0xC0: fluid_synth_program_change(synth, channel, m.data1); break;
+        case 0xD0: fluid_synth_channel_pressure(synth, channel, m.data1); break;
+        case 0xE0: fluid_synth_pitch_bend(synth, channel, m.data1 | (m.data2 << 7)); break;
+        default: break;
+    }
+}
+
+// El que hace más tiempo que no se usa y no tiene teclas pulsadas: así las colas y lo
+// sostenido con el pedal conservan su volumen durante muchos cambios.
+int Engine::freeChannel() const {
+    constexpr int kDrums = 9;  // FluidSynth lo trata como batería.
+    int fallback = current_;
+    for (int step = 1; step < kChannels; ++step) {
+        const int channel = (current_ + step) % kChannels;
+        if (channel == kDrums) continue;
+        if (fallback == current_) fallback = channel;
+        bool busy = false;
+        for (size_t k = 0; k < 128 && !busy; ++k) busy = held_.test(k) && noteChannel_[k] == channel;
+        if (!busy) return channel;
+    }
+    return fallback;
+}
+
+bool Engine::selectTone(int bank, int program, int volume) {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    if (soundFontId_ < 0) return false;
+    const int channel = freeChannel();
+    if (fluid_synth_program_select(synth_.get(), channel, soundFontId_, bank, program) != FLUID_OK) return false;
+    setVolume(channel, volume);
+    current_ = channel;
+    return true;
+}
+
+void Engine::setToneVolume(int volume) {
+    std::lock_guard<std::mutex> lock(controlMutex_);
+    setVolume(current_, volume);
+}
+
+void Engine::setVolume(int channel, int volume) {
+    int& saved = volume_[static_cast<size_t>(channel)];
+    saved = std::clamp(volume, 0, 127);
+    fluid_synth_cc(synth_.get(), channel, 7, saved);
 }
 
 bool Engine::selectProgram(int channel, int bank, int program) {
@@ -146,14 +191,17 @@ std::vector<PresetInfo> Engine::presets() {
 
 void Engine::setChannelVolume(int channel, int volume) {
     std::lock_guard<std::mutex> lock(controlMutex_);
-    volume_[static_cast<size_t>(channel)] = std::clamp(volume, 0, 127);
-    fluid_synth_cc(synth_.get(), channel, 7, volume_[static_cast<size_t>(channel)]);
+    setVolume(channel, volume);
 }
 
-void Engine::testNote(int channel, int key, int velocity) {
+void Engine::testNote(int key, int velocity) {
     std::lock_guard<std::mutex> lock(controlMutex_);
-    if (velocity > 0) fluid_synth_noteon(synth_.get(), channel, key, velocity);
-    else fluid_synth_noteoff(synth_.get(), channel, key);
+    if (velocity > 0) {
+        testChannel_ = current_;  // Se suelta donde empezó, aunque cambie el tono.
+        fluid_synth_noteon(synth_.get(), testChannel_, key, velocity);
+    } else {
+        fluid_synth_noteoff(synth_.get(), testChannel_, key);
+    }
 }
 
 void Engine::setGain(float gain) {
@@ -219,8 +267,8 @@ EngineStatus Engine::takeStatus(bool resetPeaks) {
         status.noteOffs = noteOffs_;
         status.heldNotes = static_cast<int>(held_.count());
         status.sustainDown = sustain_.any();
-        fluid_synth_get_cc(synth_.get(), 0, 7, &status.volume);
-        fluid_synth_get_cc(synth_.get(), 0, 11, &status.expression);
+        fluid_synth_get_cc(synth_.get(), current_, 7, &status.volume);
+        fluid_synth_get_cc(synth_.get(), current_, 11, &status.expression);
         status.soundFontLoaded = soundFontId_ >= 0;
         status.activeVoices = fluid_synth_get_active_voice_count(synth_.get());
     }

@@ -10,13 +10,13 @@ Aprovechar lo que FluidSynth ya ofrece, sin modificar el SF2 y sin motor de efec
 
 - Pitch bend, modulación (CC1), expresión (CC11) y aftertouch de canal ya llegan a FluidSynth. Falta probar cómo responden con un banco real.
 - Reverb y chorus están desactivados.
-- Todo va por un solo canal MIDI: las capas con volumen propio exigen usar varios y van con splits.
+- Cada tono elegido usa un canal interno distinto, y pedales y ruedas llegan a todos. Las capas quedan en la lista de deseos.
 - PÁNICO, y la desconexión del teclado, restablecen expresión, modulación, aftertouch, panorama y el volumen del tono (CC7). Antes, un pedal o una perilla en cero dejaba la app muda.
 - Cambiar de tono **no** mueve la expresión ni la modulación: siguen donde está el pedal o la rueda. El volumen sí pasa al del tono nuevo.
 
 ## Orden
 
-1. **Controles pegados:** hecho el 2026-12-29 en Windows y emulador. SONIDO y Probar dicen "Expresión en cero" o "Volumen en cero" y qué tocar; el historial lo anota solo si se está tocando. Falta definir qué pasa con una nota sostenida al cambiar de tono: ver [roadmap.md](roadmap.md).
+1. **Controles pegados:** hecho el 2026-12-29 en Windows y emulador. SONIDO y Probar dicen "Expresión en cero" o "Volumen en cero" y qué tocar; el historial lo anota solo si se está tocando.
 2. **Probar pitch bend, CC1 y CC11** con el banco real.
 3. **Reverb**, por necesidad musical ya identificada. Medir la carga con y sin ella.
 4. **Brillo (filtro)**, como experimento: `fluid_synth_set_gen` con `GEN_FILTERFC`, en notas sostenidas y nuevas; comprobar que cero devuelve el sonido original. Puede subir la carga por voz.

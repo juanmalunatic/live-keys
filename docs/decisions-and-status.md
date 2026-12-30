@@ -16,6 +16,10 @@ Fecha de consolidación: 2026-12-27. Se diferencian decisiones históricas de va
 
 **Decisión del responsable (2026-12-29): si se cae la interfaz, se cae el instrumento.** El enfoque es reconectarla y volver a tocar cuanto antes, nunca salir por otro lado. La salida y el teclado se reabren solos al volver, con reintentos cada 0,5 s. Cierra la duda sobre reabrir el audio automáticamente. El motor sigue sin recrearse: conserva banco, tono y volumen.
 
+**Decisión del responsable (2026-12-29): al cambiar de tono, lo que suena sigue igual hasta soltarlo.** Conserva su sonido y su volumen; con el pedal pisado, dura hasta levantarlo. Expresión, modulación y pitch siguen actuando sobre lo viejo y lo nuevo. Para eso cada tono usa un canal interno distinto. Límite: con el pedal pisado durante unos 14 cambios seguidos se reutiliza un canal, y lo más viejo puede cambiar de volumen.
+
+**Decisión del responsable (2026-12-29): un tono a la vez.** Teclado dividido y capas pasan a la lista de deseos.
+
 **Hardware (2026-12-29):** el Galaxy A35 no tiene jack de 3,5 mm según las fichas publicadas; el jack solo aplica a otros teléfonos o a un adaptador USB-C, que Android muestra como salida USB.
 
 ## Decisiones del 2026-12-27 (prevalecen sobre lo anterior)
@@ -59,5 +63,4 @@ KehoeKeys v1 se cerró como release privado de 14 presets, normalizado y auditad
 - Confirmar dispositivos Android y versión mínima; ruta de salida y generación/modelo exacto de interfaz USB.
 - Verificar licencias y esquema de dependencias nativas; definir licencia del código propio antes de distribución.
 - Fijar criterios numéricos de latencia a partir de benchmarks medidos en hardware real, sin prometer cifras arbitrarias.
-- Definir transición de notas/sustain entre escenas, persistencia y exportación.
 - Diseño visual propio, botones configurables, teclado virtual; después de la baseline.

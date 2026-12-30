@@ -324,20 +324,135 @@ void single_channel() {
     r.checkSilent();
 }
 
+EngineConfig oneKeyboard() {
+    EngineConfig config;
+    config.singleChannel = true;
+    return config;
+}
+
+bool same(float a, float b) { return std::fabs(a - b) < 0.02f * std::max(a, b); }
+
+// Lo que suena al cambiar de tono sigue igual hasta soltarlo. Programa 1: solo izquierda; 2: solo derecha.
+void tone_change() {
+    Rig r(oneKeyboard());
+    CHECK(r.engine.selectTone(0, 1, 100));
+    r.midi({0x90, 60, 100});
+    r.render(0.3);
+    const float level = r.after(0.2).peakLeft;
+    CHECK(level > kAudible);
+
+    CHECK(r.engine.selectTone(0, 2, 30));
+    r.render(0.2);
+    EngineStatus s = r.after(0.2);
+    CHECK(same(s.peakLeft, level) && s.peakRight < kSilence);
+    r.midi({0x90, 64, 100});
+    r.render(0.3);
+    s = r.after(0.2);
+    CHECK(same(s.peakLeft, level) && s.peakRight > kSilence && s.heldNotes == 2);
+    const float second = s.peakRight;
+    r.midi({0x80, 60, 0});
+    r.render(1.0);
+    s = r.after(0.2);
+    CHECK(s.peakLeft < kSilence && same(s.peakRight, second) && s.heldNotes == 1);
+
+    // Muchos cambios con una tecla pulsada, incluido el mismo sonido con otro volumen.
+    for (int i = 0; i < 100; ++i) CHECK(r.engine.selectTone(0, i % 2 ? 1 : 2, i));
+    r.render(0.2);
+    s = r.after(0.2);
+    CHECK(same(s.peakRight, second) && s.peakLeft < kSilence);
+    CHECK(!r.engine.selectTone(0, 99, 100));  // Un sonido que no existe no cambia nada.
+    CHECK(r.engine.takeStatus().volume == 99);
+    r.midi({0x80, 64, 0});
+    r.checkSilent();
+}
+
+void tone_change_controls() {
+    Rig r(oneKeyboard());
+    // El pedal sostiene lo viejo aunque se repita la tecla con el tono nuevo.
+    r.engine.selectTone(0, 1, 100);
+    r.midi({0xB0, 64, 127, 0x90, 60, 100, 0x80, 60, 0});
+    r.engine.selectTone(0, 2, 100);
+    r.midi({0x90, 60, 100, 0x80, 60, 0});
+    r.render(0.5);
+    EngineStatus s = r.after(0.2);
+    CHECK(s.peakLeft > kAudible && s.peakRight > kAudible && s.sustainDown);
+    r.midi({0xB0, 64, 0});
+    r.checkSilent();
+
+    // La expresión manda sobre lo viejo y lo nuevo, y no se mueve al cambiar de tono.
+    r.engine.selectTone(0, 1, 100);
+    r.midi({0x90, 60, 100});
+    r.engine.selectTone(0, 2, 100);
+    r.midi({0x90, 64, 100, 0xB0, 11, 0});
+    r.render(0.3);
+    s = r.after(0.2);
+    CHECK(s.peakLeft < kSilence && s.peakRight < kSilence);
+    r.engine.selectTone(0, 0, 100);
+    CHECK(r.engine.takeStatus().expression == 0);
+    r.engine.panic();
+    s = r.engine.takeStatus();
+    CHECK(s.expression == 127 && s.volume == 100);
+
+    // Un Note On repetido sin su Note Off no deja colgada la nota del tono anterior.
+    r.engine.selectTone(0, 1, 100);
+    r.midi({0x90, 60, 100});
+    r.engine.selectTone(0, 2, 100);
+    r.midi({0x90, 60, 100, 0x80, 60, 0});
+    r.checkSilent();
+
+    // Probar termina aunque se cambie de tono en el medio.
+    r.engine.testNote(60, 100);
+    r.engine.selectTone(0, 1, 100);
+    r.engine.testNote(60, 0);
+    r.checkSilent();
+
+    // Editar: el volumen se oye en lo que está sonando.
+    r.midi({0x90, 60, 100});
+    const float loud = r.after(0.3).peakLeft;
+    r.engine.setToneVolume(40);
+    r.render(0.2);
+    CHECK(r.after(0.2).peakLeft < loud * 0.5f);
+    r.engine.panic();
+    r.checkSilent();
+}
+
+void stress_tones() {
+    Rig r(oneKeyboard());
+    std::mt19937 random(4321);
+    std::vector<uint8_t> held;
+    for (int i = 0; i < 5000; ++i) {
+        CHECK(r.engine.selectTone(0, static_cast<int>(random() % 6), static_cast<int>(random() % 128)));
+        const uint8_t key = static_cast<uint8_t>(36 + random() % 60);
+        r.midi({0x90, key, static_cast<uint8_t>(1 + random() % 127)});
+        held.push_back(key);
+        if (random() % 4 == 0) r.midi({0xB0, 64, static_cast<uint8_t>(random() % 2 ? 127 : 0)});
+        if (random() % 4 == 0) r.midi({0xE0, 0, static_cast<uint8_t>(random() % 128)});
+        while (held.size() > 8) {
+            r.midi({0x80, held.front(), 0});
+            held.erase(held.begin());
+        }
+        r.render(0.004);
+    }
+    for (uint8_t key : held) r.midi({0x80, key, 0});
+    r.midi({0xB0, 64, 0});
+    r.checkSilent();
+    CHECK(r.engine.takeStatus().renderErrors == 0);
+}
+
 void presets_and_volume() {
     Rig r;
     const std::vector<PresetInfo> list = r.engine.presets();
     CHECK(list.size() == 6);
     for (const PresetInfo& p : list) {
         CHECK(r.engine.selectProgram(0, p.bank, p.program));
-        r.engine.testNote(0, 60, 100);
+        r.engine.testNote(60, 100);
         const EngineStatus s = r.after(0.2);
         CHECK(s.peakLeft > kAudible || s.peakRight > kAudible);
         CHECK(s.midiMessages == 0);
-        r.engine.testNote(0, 60, 0);
+        r.engine.testNote(60, 0);
         r.checkSilent();
     }
-    r.engine.testNote(0, 60, 100);
+    r.engine.testNote(60, 100);
     const float loud = r.after(0.2).peakLeft;
     r.engine.setChannelVolume(0, 40);
     r.render(0.1);
@@ -354,6 +469,7 @@ const std::map<std::string, std::function<void()>> kCases = {
     {"midi_disconnect", midi_disconnect}, {"panic", panic}, {"stuck_controls", stuck_controls}, {"bad_soundfont", bad_soundfont},
     {"stress_changes", stress_changes}, {"threads", threads},
     {"single_channel", single_channel}, {"presets_and_volume", presets_and_volume},
+    {"tone_change", tone_change}, {"tone_change_controls", tone_change_controls}, {"stress_tones", stress_tones},
 };
 
 }  // namespace

@@ -8,13 +8,13 @@ Leyenda: 🖥️ se puede hacer sin teléfono · 📱 necesita el A35 · 🎹 ne
 
 Actualizado el 2026-12-29. Rama `m0a-core`; el recorrido de apps está en commits locales, sin subir. No hacer push sin que el responsable lo pida.
 
-**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md). Recorrido de [SF2-4You](reference-sf2-4you.md) y [MIDILIVE](reference-midilive.md), con su [comparación](app-survey.md). [Synth Module](reference-synth-module.md) se inventarió desde un video, sin instalarla. PÁNICO restablece expresión, modulación, volumen y panorama, y la app avisa si el silencio viene de ahí (L0 16/16, L1 24/24; sin probar en el teléfono).
+**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md). Recorrido de [SF2-4You](reference-sf2-4you.md) y [MIDILIVE](reference-midilive.md), con su [comparación](app-survey.md). [Synth Module](reference-synth-module.md) se inventarió desde un video, sin instalarla. PÁNICO restablece expresión, modulación, volumen y panorama, y la app avisa si el silencio viene de ahí. Al cambiar de tono, lo que suena sigue igual hasta soltarlo. L0 19/19 y L1 25/25; nada de esto se probó en el teléfono.
 
 **Alcance confirmado por el responsable:** un tono a la vez. Teclado dividido y capas quedan en la lista de deseos, sin prioridad.
 
 **Sigue, en este orden:**
 
-1. **Notas sostenidas al cambiar de tono** 🖥️. Todo comparte un canal: el volumen del tono nuevo también afecta a la nota vieja (por lectura del código). Reproducirlo en L0 y definir cómo termina la nota anterior.
+1. **Instalar en el A35** 📱 y oír con el banco real el cambio de tono con notas y pedal sostenidos, y el aviso de expresión en cero.
 2. **Equipo real** 🎹: punto 2 de "Ahora". El responsable no tiene piano a mano; preguntar por la Scarlett y el adaptador OTG.
 3. **Canción anterior y siguiente** 🖥️: punto 6.
 
@@ -39,7 +39,7 @@ Núcleo con FluidSynth, salida Oboe propia y MIDI; canciones con 4 tonos; volume
 3. **Corriente y ruido** 🎹. Probar un hub USB-C con entrada de carga (PD) para alimentar teléfono, teclado y Scarlett a la vez; confirmar que el A35 carga mientras usa USB. Medir el ruido de fondo con y sin cargador, según [stage-diagnostics.md](stage-diagnostics.md).
 4. **Ensayo largo** 🖥️ 📱. Horas tocando sin cortes, notas colgadas ni aumento de memoria. Primero desatendido en L1.
 5. **Interrupciones** 📱. Llamadas, notificaciones y otras apps con sonido durante el uso.
-6. **Cambio de canción sin abrir una lista** 🖥️. Anterior/siguiente u otra forma cómoda en vivo. Incluye definir qué pasa con más de 4 tonos, anterior/siguiente por CC y cómo se apagan las notas al cambiar.
+6. **Cambio de canción sin abrir una lista** 🖥️. Anterior/siguiente u otra forma cómoda en vivo. Incluye definir qué pasa con más de 4 tonos y anterior/siguiente por CC. Las notas sostenidas ya están resueltas.
 7. **Recorrido por SF2-4You y MIDILIVE:** hecho el 2026-12-29. Ver la [comparación](app-survey.md). Quedan pantallas sin abrir, listadas en cada documento.
 8. **Lista de deseos, sin prioridad:** teclado dividido, capas y transposición. Hoy ninguna canción los necesita (respuesta del responsable, 2026-12-29).
 9. **Comparación con SF2-4You** 🎹. Latencia de extremo a extremo, jitter, cortes, CPU y RAM con el mismo SF2, controlador y salida. Anotar método y condiciones.

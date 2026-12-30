@@ -86,13 +86,12 @@ JNI_METHOD(jobjectArray, presets)(JNIEnv* env, jobject) {
 }
 
 JNI_METHOD(jboolean, selectTone)(JNIEnv*, jobject, jint bank, jint program, jint volume) {
-    if (!session->engine.selectProgram(0, bank, program)) return false;
-    session->engine.setChannelVolume(0, volume);
-    return true;
+    return session->engine.selectTone(bank, program, volume);
 }
+JNI_METHOD(void, setToneVolume)(JNIEnv*, jobject, jint volume) { session->engine.setToneVolume(volume); }
 JNI_METHOD(void, setGain)(JNIEnv*, jobject, jfloat gain) { session->engine.setGain(gain); }
 JNI_METHOD(void, testNote)(JNIEnv*, jobject, jint key, jint velocity) {
-    session->engine.testNote(0, key, velocity);
+    session->engine.testNote(key, velocity);
 }
 JNI_METHOD(void, panic)(JNIEnv*, jobject) { session->engine.panic(); }
 

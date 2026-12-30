@@ -16,7 +16,10 @@ object NativeEngine {
     external fun loadSoundFont(path: String): String?
     external fun writeDemoSoundFont(path: String): Boolean
     private external fun presets(): Array<String>
+    /** Para lo que se toque desde ahora: lo que ya suena sigue igual hasta soltarlo. */
     external fun selectTone(bank: Int, program: Int, volume: Int): Boolean
+    /** Volumen del tono actual, de 0 a 127, también para lo que está sonando. */
+    external fun setToneVolume(volume: Int)
     external fun setGain(gain: Float)
     external fun testNote(key: Int, velocity: Int)
     external fun panic()

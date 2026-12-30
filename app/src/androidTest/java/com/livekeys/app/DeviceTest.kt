@@ -114,6 +114,28 @@ class DeviceTest {
         assertEquals(listOf("el sonido volvió"), read(3, null))
     }
 
+    @Test fun notaSostenidaSigueIgualAlCambiarDeTono() {
+        // Sonido 1: solo izquierda. Sonido 2: solo derecha.
+        assertTrue(NativeEngine.selectTone(0, 1, 100))
+        VirtualKeyboard.send(0x90, 60, 100)
+        waitFor("nota") { it.heldNotes == 1 && it.peakLeft > 0.01f }
+        SystemClock.sleep(300)
+        NativeEngine.takeStatus()
+        SystemClock.sleep(300)
+        val before = NativeEngine.takeStatus()!!.peakLeft
+        assertTrue(NativeEngine.selectTone(0, 2, 30))
+        SystemClock.sleep(300)
+        NativeEngine.takeStatus()
+        SystemClock.sleep(300)
+        val after = NativeEngine.takeStatus()!!
+        assertEquals(before, after.peakLeft, before * 0.05f)
+        assertTrue(after.peakRight < 1e-4f)
+        VirtualKeyboard.send(0x90, 64, 100)
+        waitFor("tono nuevo") { it.peakRight > 1e-3f }
+        VirtualKeyboard.send(0x80, 60, 0, 0x80, 64, 0)
+        waitFor("silencio") { it.heldNotes == 0 && it.activeVoices == 0 && it.peak < 1e-4f }
+    }
+
     @Test fun rafagaDeCambiosNoCuelgaNotas() {
         for (i in 0 until 1000) {
             val key = 36 + i % 60

@@ -240,7 +240,7 @@ class MainActivity : Activity() {
         var preset = presets.find { it.bank == tone.bank && it.program == tone.program }
         val volume = SeekBar(this).apply { max = 100; progress = tone.volume }
         volume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) { listen(preset, value) }
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) { NativeEngine.setToneVolume(value * 127 / 100) }
             override fun onStartTrackingTouch(bar: SeekBar) = Unit
             override fun onStopTrackingTouch(bar: SeekBar) = Unit
         })

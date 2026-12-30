@@ -16,7 +16,7 @@ La última columna es una propuesta del agente, por confirmar.
 |---|---|---|---|---|
 | Cambiar de escena | 2 toques; 16 pads | Barra en la pantalla de tocar | 1 toque; páginas de 16 | Ya está: 1 toque, 4 tonos por canción |
 | Cambiar por controlador | Un CC por escena | CC anterior y siguiente | Un control por preset | **Copiar** anterior/siguiente |
-| Notas al cambiar de escena | No lo dice | Se apagan en un tiempo configurable (120 ms) | No se demuestra | **Copiar la idea**; decisión abierta |
+| Notas al cambiar de escena | No lo dice | Se apagan en un tiempo configurable (120 ms) | No se demuestra | Decidido: siguen igual hasta soltarlas |
 | Si se pierde la salida | Vuelve sola al altavoz | No se vio | No se vio | **Descartar**: se espera y se reabre |
 | Pánico | Siempre a la vista | No se vio | No se vio | Ya está |
 | CC1 y CC11 | CC1 solo en el manual; CC11 no se vio | Ignorar cada uno, por instrumento | Por pista: volumen o trémolo, con mínimo y máximo | Se restablecen con PÁNICO; ignorarlos, después |
@@ -60,7 +60,7 @@ De SF2-4You y MIDILIVE; lo de Synth Module va aparte, al final.
 
 1. **Nada desplaza a la confiabilidad.** Restablecer CC1, CC11 y CC7 ya está hecho.
 2. Al hacer "Cambio de canción sin abrir una lista", incluir anterior y siguiente por CC.
-3. Definir la transición entre tonos: con un tiempo corto, las notas no se cortan en seco.
+3. Transición entre tonos: decidida. Las notas siguen con su sonido y volumen hasta soltarlas, sin el apagado automático de MIDILIVE.
 4. Al hacer el chequeo previo, tomar la lista de MIDILIVE, avisando en vez de cambiar.
 
 De Synth Module, para después de lo fundamental y por confirmar:
