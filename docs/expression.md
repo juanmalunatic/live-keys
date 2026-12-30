@@ -11,11 +11,12 @@ Aprovechar lo que FluidSynth ya ofrece, sin modificar el SF2 y sin motor de efec
 - Pitch bend, modulación (CC1), expresión (CC11) y aftertouch de canal ya llegan a FluidSynth. Falta probar cómo responden con un banco real.
 - Reverb y chorus están desactivados.
 - Todo va por un solo canal MIDI: las capas con volumen propio exigen usar varios y van con splits.
-- **Riesgo:** ni PÁNICO ni cambiar de tono restablecen CC1 y CC11. Un CC11 en cero dejaría la app en silencio sin decir por qué, y la modulación quedaría pegada.
+- PÁNICO, y la desconexión del teclado, restablecen expresión, modulación, aftertouch, panorama y el volumen del tono (CC7). Antes, un pedal o una perilla en cero dejaba la app muda.
+- Cambiar de tono **no** mueve la expresión ni la modulación: siguen donde está el pedal o la rueda. El volumen sí pasa al del tono nuevo.
 
 ## Orden
 
-1. **Expresión y modulación pegadas.** Es confiabilidad: va antes que el resto. PÁNICO debe restablecerlas; definir qué pasa al cambiar de tono con una nota sostenida; mostrar cuando el silencio viene de la expresión o del volumen.
+1. **Controles pegados:** hecho el 2026-12-29 en Windows y emulador. SONIDO y Probar dicen "Expresión en cero" o "Volumen en cero" y qué tocar; el historial lo anota solo si se está tocando. Falta definir qué pasa con una nota sostenida al cambiar de tono: ver [roadmap.md](roadmap.md).
 2. **Probar pitch bend, CC1 y CC11** con el banco real.
 3. **Reverb**, por necesidad musical ya identificada. Medir la carga con y sin ella.
 4. **Brillo (filtro)**, como experimento: `fluid_synth_set_gen` con `GEN_FILTERFC`, en notas sostenidas y nuevas; comprobar que cero devuelve el sonido original. Puede subir la carga por voz.
@@ -39,4 +40,4 @@ Pendiente: anotar qué controles tiene el teclado que se usa en vivo.
 - Reverb: activada de fábrica o no, y qué se puede ajustar.
 - Búfer y latencia que muestran.
 
-Resultado del barrido: por completar.
+Resultado del barrido: en [app-survey.md](app-survey.md#respuestas-a-expressionmd).

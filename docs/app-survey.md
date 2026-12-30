@@ -19,10 +19,10 @@ La última columna es una propuesta del agente, por confirmar.
 | Notas al cambiar de escena | No lo dice | Se apagan en un tiempo configurable (120 ms) | No se demuestra | **Copiar la idea**; decisión abierta |
 | Si se pierde la salida | Vuelve sola al altavoz | No se vio | No se vio | **Descartar**: se espera y se reabre |
 | Pánico | Siempre a la vista | No se vio | No se vio | Ya está |
-| CC1 y CC11 | CC1 solo en el manual; CC11 no se vio | Ignorar cada uno, por instrumento | Por pista: volumen o trémolo, con mínimo y máximo | Primero restablecerlos; ignorarlos, después |
+| CC1 y CC11 | CC1 solo en el manual; CC11 no se vio | Ignorar cada uno, por instrumento | Por pista: volumen o trémolo, con mínimo y máximo | Se restablecen con PÁNICO; ignorarlos, después |
 | Aftertouch | No se vio | Apagado de fábrica | Por pista; apagado al verlo | **Revisar**: hoy llega al sinte |
-| Capas | 8 | Varias; límite gratis sin ver | 12 pistas | Según lo que pidan las canciones |
-| Splits | Nota mínima y máxima | Igual | Igual; se fija tocando la tecla | **Copiar** si hacen falta |
+| Capas | 8 | Varias; límite gratis sin ver | 12 pistas | Lista de deseos: hoy un tono a la vez |
+| Splits | Nota mínima y máxima | Igual | Igual; se fija tocando la tecla | Lista de deseos, sin prioridad |
 | Transposición | Octavas, por capa | Semitonos, global y por instrumento | Semitonos, por pista | **Copiar** la de semitonos |
 | Reverb | 3 controles, por capa | Ambiente y mezcla; 0 % en el ejemplo | 4 controles y lista de salas, por pista | **Copiar** la simple: ambiente y cantidad |
 | Brillo (filtro) | Corte y resonancia | Corte, asignable a una perilla | Solo en Continuous Pad | Experimento ya previsto |
@@ -58,14 +58,15 @@ De SF2-4You y MIDILIVE; lo de Synth Module va aparte, al final.
 
 ## Qué cambia en el backlog
 
-1. **Nada desplaza a la confiabilidad.** El siguiente paso sigue siendo restablecer CC1 y CC11.
+1. **Nada desplaza a la confiabilidad.** Restablecer CC1, CC11 y CC7 ya está hecho.
 2. Al hacer "Cambio de canción sin abrir una lista", incluir anterior y siguiente por CC.
 3. Definir la transición entre tonos: con un tiempo corto, las notas no se cortan en seco.
 4. Al hacer el chequeo previo, tomar la lista de MIDILIVE, avisando en vez de cambiar.
 
-De Synth Module, como propuestas por confirmar:
+De Synth Module, para después de lo fundamental y por confirmar:
 
-5. Evaluar un **mínimo de expresión** junto con el arreglo de CC1 y CC11. No lo reemplaza: restablecer sigue haciendo falta.
+5. Un **mínimo de expresión**, solo si restablecer y avisar no alcanza.
 6. Al hacer capas, elegir por capa si responde al pedal, a la rueda y al pitch bend.
 7. **Salida mono** para un solo cable: chica y útil si el lugar da una sola entrada.
-8. Revisar que el cambio de tono no espere a la pantalla.
+
+El cambio de tono no espera a la pantalla: el código aplica primero el sonido.

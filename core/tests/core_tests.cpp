@@ -199,6 +199,58 @@ void panic() {
     CHECK(s.peakLeft < kSilence && s.peakRight < kSilence);
 }
 
+// Pedales y perillas del teclado: PÁNICO los deja como al arrancar, con el volumen del tono.
+void stuck_controls() {
+    Rig r;
+    r.engine.setChannelVolume(0, 90);
+    // Cada nota empieza desde el silencio, así que dos audios iguales son comparables.
+    const auto play = [&] {
+        r.midi({0x90, 60, 100});
+        std::vector<float> audio = r.render(1.0);
+        r.engine.panic();
+        r.render(0.1);
+        return audio;
+    };
+    const auto peak = [](const std::vector<float>& audio, size_t side) {
+        float top = 0.0f;
+        for (size_t i = side; i < audio.size(); i += 2) top = std::max(top, std::fabs(audio[i]));
+        return top;
+    };
+    const auto difference = [](const std::vector<float>& a, const std::vector<float>& b) {
+        float top = 0.0f;
+        for (size_t i = 0; i < a.size(); ++i) top = std::max(top, std::fabs(a[i] - b[i]));
+        return top;
+    };
+    play();
+    const std::vector<float> clean = play();
+    CHECK(peak(clean, 0) > kAudible && peak(clean, 1) > kAudible);
+    CHECK(difference(clean, play()) < kSilence);
+
+    r.midi({0xB0, 11, 0});  // Expresión en cero.
+    CHECK(r.engine.takeStatus().expression == 0);
+    CHECK(peak(play(), 0) < kSilence);
+    CHECK(difference(clean, play()) < kSilence);
+
+    r.midi({0xB0, 7, 0});  // Perilla de volumen en cero.
+    CHECK(r.engine.takeStatus().volume == 0);
+    CHECK(peak(play(), 0) < kSilence);
+    CHECK(difference(clean, play()) < kSilence);
+
+    CHECK(r.engine.takeStatus().volume == 90 && r.engine.takeStatus().expression == 127);
+
+    r.midi({0xB0, 10, 0});  // Panorama a un lado.
+    CHECK(peak(play(), 1) < kSilence);
+    CHECK(difference(clean, play()) < kSilence);
+
+    r.midi({0xB0, 1, 127});  // Modulación.
+    CHECK(difference(clean, play()) > kAudible);
+    CHECK(difference(clean, play()) < kSilence);
+
+    r.midi({0xD0, 127});  // Aftertouch.
+    CHECK(difference(clean, play()) > kAudible);
+    CHECK(difference(clean, play()) < kSilence);
+}
+
 void bad_soundfont() {
     Rig r;
     CHECK(!r.engine.loadSoundFont("no_existe.sf2", r.error));
@@ -299,7 +351,7 @@ void presets_and_volume() {
 const std::map<std::string, std::function<void()>> kCases = {
     {"parser", parser}, {"silence", silence}, {"note", note}, {"output_lost", output_lost}, {"pitch", pitch},
     {"sustain", sustain}, {"stereo", stereo}, {"change_while_held", change_while_held},
-    {"midi_disconnect", midi_disconnect}, {"panic", panic}, {"bad_soundfont", bad_soundfont},
+    {"midi_disconnect", midi_disconnect}, {"panic", panic}, {"stuck_controls", stuck_controls}, {"bad_soundfont", bad_soundfont},
     {"stress_changes", stress_changes}, {"threads", threads},
     {"single_channel", single_channel}, {"presets_and_volume", presets_and_volume},
 };

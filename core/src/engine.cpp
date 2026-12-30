@@ -25,6 +25,7 @@ void Engine::SynthDeleter::operator()(fluid_synth_t* p) const { delete_fluid_syn
 
 Engine::Engine(const EngineConfig& config) 
     : settings_(new_fluid_settings()), singleChannel_(config.singleChannel) {
+    volume_.fill(100);  // Valor inicial de FluidSynth.
     if (!settings_) throw std::runtime_error("FluidSynth: no se pudo crear la configuración");
     fluid_settings_t* s = settings_.get();
     fluid_settings_setnum(s, "synth.sample-rate", config.sampleRate);
@@ -145,7 +146,8 @@ std::vector<PresetInfo> Engine::presets() {
 
 void Engine::setChannelVolume(int channel, int volume) {
     std::lock_guard<std::mutex> lock(controlMutex_);
-    fluid_synth_cc(synth_.get(), channel, 7, std::clamp(volume, 0, 127));
+    volume_[static_cast<size_t>(channel)] = std::clamp(volume, 0, 127);
+    fluid_synth_cc(synth_.get(), channel, 7, volume_[static_cast<size_t>(channel)]);
 }
 
 void Engine::testNote(int channel, int key, int velocity) {
@@ -163,7 +165,10 @@ void Engine::releaseControls() {
     for (int channel = 0; channel < kChannels; ++channel) {
         fluid_synth_cc(synth_.get(), channel, 64, 0);  // Sustain.
         fluid_synth_cc(synth_.get(), channel, 66, 0);  // Sostenuto.
-        fluid_synth_pitch_bend(synth_.get(), channel, 8192);
+        // Expresión, modulación, aftertouch y pitch. Por norma no toca volumen ni panorama.
+        fluid_synth_cc(synth_.get(), channel, 121, 0);
+        fluid_synth_cc(synth_.get(), channel, 7, volume_[static_cast<size_t>(channel)]);
+        fluid_synth_cc(synth_.get(), channel, 10, 64);
     }
     held_.reset();
     sustain_.reset();
@@ -214,6 +219,8 @@ EngineStatus Engine::takeStatus(bool resetPeaks) {
         status.noteOffs = noteOffs_;
         status.heldNotes = static_cast<int>(held_.count());
         status.sustainDown = sustain_.any();
+        fluid_synth_get_cc(synth_.get(), 0, 7, &status.volume);
+        fluid_synth_get_cc(synth_.get(), 0, 11, &status.expression);
         status.soundFontLoaded = soundFontId_ >= 0;
         status.activeVoices = fluid_synth_get_active_voice_count(synth_.get());
     }

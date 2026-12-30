@@ -122,7 +122,8 @@ JNI_METHOD(jdoubleArray, status)(JNIEnv* env, jobject, jboolean forLog) {
         static_cast<jdouble>(o.framesPerBurst), static_cast<jdouble>(o.bufferFrames),
         static_cast<jdouble>(o.xruns), o.lowLatency ? 1.0 : 0.0, o.exclusive ? 1.0 : 0.0,
         load.wall, static_cast<jdouble>(p.frames), p.latencyMs,
-        load.cpu, static_cast<jdouble>(load.frames), static_cast<jdouble>(load.core)};
+        load.cpu, static_cast<jdouble>(load.frames), static_cast<jdouble>(load.core),
+        static_cast<jdouble>(e.volume), static_cast<jdouble>(e.expression)};
     const jsize count = static_cast<jsize>(sizeof(values) / sizeof(values[0]));
     jdoubleArray result = env->NewDoubleArray(count);
     env->SetDoubleArrayRegion(result, 0, count, values);

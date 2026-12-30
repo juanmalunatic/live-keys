@@ -327,9 +327,16 @@ class MainActivity : Activity() {
         return when {
             status == null || !status.audioRunning || frozen() -> "✗ Salida\ndetenida" to Colors.ERROR
             peak < AUDIBLE && songs.masterVolume == 0 -> "✗ Volumen\nen cero" to Colors.ERROR
+            peak < AUDIBLE && status.mutedBy != null -> "✗ ${status.mutedBy}\n${muteFix(status)}" to Colors.ERROR
             peak < AUDIBLE -> "✗ No suena\neste tono" to Colors.ERROR
             else -> "✓ Suena" to Colors.OK
         }
+    }
+
+    /** PÁNICO vuelve al volumen guardado del tono: si ese es el que está en cero, no ayuda. */
+    private fun muteFix(status: NativeEngine.Status): String {
+        val saved = songs.song.tones[songs.activeTone].volume * 127 / 100
+        return if (status.volumeIsMuting && saved == status.volume) "Súbelo en Editar" else "Toca PÁNICO"
     }
 
     // --- Estado por tramo
@@ -377,6 +384,8 @@ class MainActivity : Activity() {
         when {
             !status.soundFontLoaded -> show(soundCell, "SONIDO\nSin banco", Colors.ERROR)
             status.peak >= AUDIBLE -> show(soundCell, "SONIDO ✓\n${bar(status.peakLeft)} ${bar(status.peakRight)}", Colors.OK)
+            status.mutedBy != null -> show(soundCell, "${status.mutedBy}\n${muteFix(status)}", Colors.WARNING)
+            songs.masterVolume == 0 -> show(soundCell, "SONIDO\nVolumen global en cero", Colors.WARNING)
             else -> show(soundCell, "SONIDO\nEn silencio", Colors.PANEL)
         }
         val output = OutputView.of(status.audioRunning && !frozen(), session.output(status.outputDeviceId),

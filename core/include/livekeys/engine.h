@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <atomic>
 #include <bitset>
 #include <cstddef>
@@ -38,6 +39,9 @@ struct EngineStatus {
     uint64_t noteOffs = 0;
     int heldNotes = 0;
     bool sustainDown = false;
+    // Canal 0, de 0 a 127. En cero no suena nada aunque lleguen notas.
+    int volume = 0;      // CC7: lo fija el tono, pero una perilla puede moverlo.
+    int expression = 0;  // CC11
     // Síntesis
     bool soundFontLoaded = false;
     int activeVoices = 0;
@@ -68,14 +72,14 @@ public:
     bool selectProgram(int channel, int bank, int program);
     std::vector<PresetInfo> presets();
     void setGain(float gain);
-    // Volumen del canal, 0-127 (CC7).
+    // Volumen del canal, 0-127 (CC7). PÁNICO vuelve a este valor.
     void setChannelVolume(int channel, int volume);
     // Nota de prueba. No cuenta como actividad MIDI: es evidencia de otro tramo.
     void testNote(int channel, int key, int velocity);
 
-    // Para una desconexión MIDI: suelta teclas y pedal; las colas terminan solas.
+    // Para una desconexión MIDI: suelta teclas, pedales y perillas; las colas terminan solas.
     void releaseAll();
-    // Silencio inmediato.
+    // Silencio inmediato, con pedales y perillas como al arrancar.
     void panic();
     // Panic que se aplica ya: lo tocado mientras no había salida no suena de golpe al volver.
     // Llamar sin ningún render() en curso.
@@ -102,6 +106,7 @@ private:
     MidiParser parser_;
     std::bitset<kChannels * 128> held_;
     std::bitset<kChannels> sustain_;
+    std::array<int, kChannels> volume_;
     int soundFontId_ = -1;
     uint64_t midiMessages_ = 0;
     uint64_t noteOns_ = 0;

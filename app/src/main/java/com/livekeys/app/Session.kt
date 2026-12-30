@@ -155,7 +155,7 @@ class Session private constructor(private val context: Context) {
                 midiReading = if (midiName == null) null else s.midiOpen,
                 wanted = requestedOutput?.takeIf { s.audioRunning && it.id != s.outputDeviceId }?.name,
                 notes = s.noteOns, presented = s.presentedFrames, latencyMs = s.latencyMs,
-                loadDetail = s.loadDetail,
+                loadDetail = s.loadDetail, mutedBy = s.mutedBy,
             ))
             // Para medir: adb shell setprop log.tag.LiveKeysLoad DEBUG
             if (Log.isLoggable(LOAD_TAG, Log.DEBUG)) Log.d(LOAD_TAG, "${(s.load * 100).toInt()} % · ${s.loadDetail}")

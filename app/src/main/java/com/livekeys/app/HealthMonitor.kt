@@ -15,6 +15,8 @@ class HealthMonitor(private val log: (link: String, message: String) -> Unit) {
         val latencyMs: Float = -1f,
         /** Qué pasó en el peor callback. */
         val loadDetail: String = "",
+        /** Control del teclado que deja todo en silencio, o null. */
+        val mutedBy: String? = null,
     )
 
     private var last: Reading? = null
@@ -25,6 +27,7 @@ class HealthMonitor(private val log: (link: String, message: String) -> Unit) {
     private var pendingCuts = 0
     private var cutsLoggedAt = Long.MIN_VALUE / 2
     private var stalled = false
+    private var muted = false
     private var presentedAt = 0L
     private var minuteAt: Long? = null
     private var minuteNotes = 0L
@@ -83,6 +86,15 @@ class HealthMonitor(private val log: (link: String, message: String) -> Unit) {
         } else if (overloaded && r.load < NORMAL_LOAD) {
             overloaded = false
             log(SOUND, "carga normal")
+        }
+
+        // Un pedal en cero es normal si no se toca; solo consta si se tocó y no podía sonar.
+        if (r.mutedBy == null) {
+            if (muted) log(SOUND, "el sonido volvió")
+            muted = false
+        } else if (!muted && before?.mutedBy != null && r.notes > before.notes) {
+            muted = true
+            log(SOUND, "SILENCIO: ${r.mutedBy} y se está tocando")
         }
 
         val stopped = r.midiReading == false

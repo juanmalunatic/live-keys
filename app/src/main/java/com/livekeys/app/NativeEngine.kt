@@ -54,8 +54,20 @@ object NativeEngine {
         val latencyMs = v[21].toFloat()
         /** Del mismo callback que `load`. Las voces son las de esta lectura, no las de ese instante. */
         val loadDetail = "cálculo ${(v[22] * 100).toInt()} %, núcleo ${v[24].toInt()}, ${v[23].toInt()} muestras, $activeVoices voces"
+        val volume = v[25].toInt()
+        val expression = v[26].toInt()
         val peak get() = maxOf(peakLeft, peakRight)
+        /** Control que deja el sonido en silencio aunque lleguen notas, o null. */
+        val mutedBy get() = when {
+            expression <= NEARLY_ZERO -> "Expresión en cero"
+            volumeIsMuting -> "Volumen en cero"
+            else -> null
+        }
+        val volumeIsMuting get() = expression > NEARLY_ZERO && volume <= NEARLY_ZERO
     }
+
+    /** De 0 a 127. Un pedal gastado puede no llegar a cero; con 4 ya se pierden 60 dB. */
+    private const val NEARLY_ZERO = 4
 
     /** Null mientras se carga un banco. Reinicia los picos: un único lector. */
     fun takeStatus(): Status? = status(false)?.let(::Status)

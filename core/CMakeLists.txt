@@ -30,7 +30,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     add_custom_command(TARGET core_tests POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${FLUIDSYNTH_DLLS} $<TARGET_FILE_DIR:core_tests>)
     foreach(case parser silence note output_lost pitch sustain stereo change_while_held midi_disconnect
-                 panic bad_soundfont stress_changes threads single_channel presets_and_volume)
+                 panic stuck_controls bad_soundfont stress_changes threads single_channel presets_and_volume)
         add_test(NAME ${case} COMMAND core_tests ${case})
         set_tests_properties(${case} PROPERTIES TIMEOUT 60)
     endforeach()

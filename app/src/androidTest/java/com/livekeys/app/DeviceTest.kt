@@ -74,6 +74,46 @@ class DeviceTest {
         waitFor("silencio") { it.activeVoices == 0 }
     }
 
+    @Test fun panicoRecuperaElSonidoYLaPantallaDiceQuienLoCallo() {
+        assertTrue(NativeEngine.selectTone(0, 0, 90))
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        for ((control, reason) in listOf(11 to "Expresión en cero", 7 to "Volumen en cero")) {
+            VirtualKeyboard.send(0xB0, control, 0)
+            waitFor(reason) { it.mutedBy == reason }
+            val activity = instrumentation.startActivitySync(intent)
+            // Abrir la pantalla no debe reponer el control por su cuenta.
+            VirtualKeyboard.send(0xB0, control, 0)
+            val shown = { find(activity.window.decorView) { it is TextView && it.text.startsWith("$reason\nToca PÁNICO") } != null }
+            val end = SystemClock.elapsedRealtime() + 3000
+            while (!shown() && SystemClock.elapsedRealtime() < end) SystemClock.sleep(50)
+            assertTrue("La pantalla no dice «$reason»", shown())
+            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
+            NativeEngine.panic()
+            waitFor("controles repuestos") { it.mutedBy == null && it.expression == 127 }
+            VirtualKeyboard.send(0x90, 60, 100)
+            waitFor("vuelve a sonar") { it.peak > 0.01f }
+            VirtualKeyboard.send(0x80, 60, 0)
+        }
+    }
+
+    @Test fun historialAnotaSilencioSoloSiSeToca() {
+        val events = mutableListOf<String>()
+        val monitor = HealthMonitor { _, message -> events += message }
+        var now = 0L
+        fun read(notes: Long, mutedBy: String?): List<String> {
+            now += 500
+            events.clear()
+            monitor.update(now, HealthMonitor.Reading(true, "Scarlett", "", "", now, 0, 0, 0.1f, true, notes = notes, mutedBy = mutedBy))
+            return events.toList()
+        }
+        read(0, null)
+        repeat(3) { assertEquals(emptyList<String>(), read(0, "Expresión en cero")) }
+        assertEquals(listOf("SILENCIO: Expresión en cero y se está tocando"), read(1, "Expresión en cero"))
+        assertEquals("Una sola vez", emptyList<String>(), read(2, "Expresión en cero"))
+        assertEquals(listOf("el sonido volvió"), read(3, null))
+    }
+
     @Test fun rafagaDeCambiosNoCuelgaNotas() {
         for (i in 0 until 1000) {
             val key = 36 + i % 60
