@@ -23,7 +23,7 @@ Ruta prevista: Android Views + Kotlin mínimo → Android MIDI/AMidi → C++17/N
 - [Diagnóstico de escenario](docs/stage-diagnostics.md): requisito incorporado tras una falla real de salida de audio; delimita lo que la app puede y no puede comprobar.
 - [Interfaz de directo](docs/ui.md): mockup inicial y decisiones de pantalla.
 - [Expresividad y efectos](docs/expression.md): lista de deseos, orden y qué mirar en otras apps.
-- [Comparación con SF2-4You y MIDILIVE](docs/app-survey.md): qué copiar, mejorar o descartar. Detalle: [SF2-4You](docs/reference-sf2-4you.md) y [MIDILIVE](docs/reference-midilive.md).
+- [Comparación con SF2-4You, MIDILIVE y Synth Module](docs/app-survey.md): qué copiar, mejorar o descartar. Detalle: [SF2-4You](docs/reference-sf2-4you.md), [MIDILIVE](docs/reference-midilive.md) y [Synth Module](docs/reference-synth-module.md).
 - [Backlog priorizado](docs/roadmap.md): qué sigue, por qué y cuándo se da por listo.
 - [AGENTS.md](AGENTS.md): reglas para agentes de código y metodología de auditoría.
 

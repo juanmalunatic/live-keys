@@ -8,7 +8,7 @@ Leyenda: 🖥️ se puede hacer sin teléfono · 📱 necesita el A35 · 🎹 ne
 
 Actualizado el 2026-12-29. Rama `m0a-core`; el recorrido de apps está en commits locales, sin subir. No hacer push sin que el responsable lo pida.
 
-**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md). Recorrido de [SF2-4You](reference-sf2-4you.md) y [MIDILIVE](reference-midilive.md), con su [comparación](app-survey.md).
+**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md). Recorrido de [SF2-4You](reference-sf2-4you.md) y [MIDILIVE](reference-midilive.md), con su [comparación](app-survey.md). [Synth Module](reference-synth-module.md) se inventarió desde un video, sin instalarla.
 
 **Sigue, en este orden:**
 
