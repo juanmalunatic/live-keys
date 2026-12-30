@@ -98,3 +98,18 @@ Mismo entorno, banco, tono, salida y búfer (192) que la prueba de abajo; acorde
 
 - **Limitaciones:** la carga es el peor callback, no el promedio. Hubo 4 avisos de carga alta. Enviar notas por ADB arranca procesos en el teléfono y puede influir; la causa de los picos no está aislada. El responsable dijo que sonaba bien, con el volumen del teléfono al máximo.
 - **Siguiente:** repetir con USB "MIDI" desde el PC, sin ADB de por medio, y comparar la carga máxima.
+
+## 2026-12-29 · Cambio de tono y controles pegados · A35 sin equipo externo
+
+- **Condiciones:** SM-A356E, Android 16, APK debug de la rama `m0a-core` sobre `f2e98fe` más el guion de escucha; banco real, altavoz, ráfaga 96, búfer 192, pantalla bloqueada. MIDI por el teclado virtual, por la misma ruta AMidi que uno físico.
+- **Método:** `tools/listen.ps1 -Phone`. Los picos son del sinte, antes de la salida: no prueban lo que se oye.
+
+| Caso | Resultado |
+|---|---|
+| Acorde sostenido, tono nuevo a 35 % | Pico 0,0870 en los 1,5 s posteriores al cambio; 0,0870 en el mismo tramo sin cambiar de tono |
+| Lo mismo con pedal y teclas sueltas | Pico 0,0870; al levantar el pedal, 0 voces |
+| Expresión en 0 | Pico 0 al tocar; tras PÁNICO vuelve a 0,062–0,068, como antes |
+| Perilla de volumen en 0 | Igual que expresión |
+| Cortes | 0 |
+
+**Pendiente:** escucha del responsable, y pedal, perilla y teclado físicos.

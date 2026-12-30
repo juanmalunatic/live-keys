@@ -140,7 +140,7 @@ Es la duración del búfer, no una medida de extremo a extremo. Cambiar la salid
 
 ### MIDI
 
-- USB / Android MIDI: se detecta solo, sin configurar. Mostraba "Teclado virtual — Conectado y recibiendo notas"; no se averiguó qué app o servicio lo crea.
+- USB / Android MIDI: se detecta solo, sin configurar. Mostraba "Teclado virtual — Conectado y recibiendo notas"; lo crea la versión de prueba de Live Keys, y SF2-4You se conecta a él: se vio en `dumpsys midi`.
 - Bluetooth LE: escanear y conectar. Estaba apagado.
 - **Polifonía por capa:** 8, 16, 32, 64 o 128 voces; estaba en 32. Un sonido estéreo gasta 2 voces por nota. Se aplica al instante.
 

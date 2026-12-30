@@ -8,13 +8,13 @@ Leyenda: 🖥️ se puede hacer sin teléfono · 📱 necesita el A35 · 🎹 ne
 
 Actualizado el 2026-12-29. Rama `m0a-core`; el recorrido de apps está en commits locales, sin subir. No hacer push sin que el responsable lo pida.
 
-**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md). Recorrido de [SF2-4You](reference-sf2-4you.md) y [MIDILIVE](reference-midilive.md), con su [comparación](app-survey.md). [Synth Module](reference-synth-module.md) se inventarió desde un video, sin instalarla. PÁNICO restablece expresión, modulación, volumen y panorama, y la app avisa si el silencio viene de ahí. Al cambiar de tono, lo que suena sigue igual hasta soltarlo. L0 19/19 y L1 25/25; nada de esto se probó en el teléfono.
+**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md). Recorrido de [SF2-4You](reference-sf2-4you.md) y [MIDILIVE](reference-midilive.md), con su [comparación](app-survey.md). [Synth Module](reference-synth-module.md) se inventarió desde un video, sin instalarla. PÁNICO restablece expresión, modulación, volumen y panorama, y la app avisa si el silencio viene de ahí. Al cambiar de tono, lo que suena sigue igual hasta soltarlo. L0 19/19, L1 25/25 y medido en el A35; falta que el responsable lo oiga.
 
 **Alcance confirmado por el responsable:** un tono a la vez. Teclado dividido y capas quedan en la lista de deseos, sin prioridad.
 
 **Sigue, en este orden:**
 
-1. **Instalar en el A35** 📱 y oír con el banco real el cambio de tono con notas y pedal sostenidos, y el aviso de expresión en cero.
+1. **Escucha del responsable** 📱 con `tools/listen.ps1 -Phone -Case acorde` (también `pedal`, `expresion` y `volumen`). El guion dice qué debe oírse. Cerrar antes las apps que escuchen el teclado virtual, como SF2-4You.
 2. **Equipo real** 🎹: punto 2 de "Ahora". El responsable no tiene piano a mano; preguntar por la Scarlett y el adaptador OTG.
 3. **Canción anterior y siguiente** 🖥️: punto 6.
 
