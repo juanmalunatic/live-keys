@@ -6,19 +6,25 @@ Leyenda: 🖥️ se puede hacer sin teléfono · 📱 necesita el A35 · 🎹 ne
 
 ## Retomar aquí
 
-Actualizado el 2026-12-29. Rama `m0a-core`; el recorrido de apps está en commits locales, sin subir. No hacer push sin que el responsable lo pida.
+Actualizado el 2026-12-29. Rama `m0a-core`, subida a GitHub. No hacer otro push sin que el responsable lo pida.
 
-**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md). Recorrido de [SF2-4You](reference-sf2-4you.md) y [MIDILIVE](reference-midilive.md), con su [comparación](app-survey.md). [Synth Module](reference-synth-module.md) se inventarió desde un video, sin instalarla. PÁNICO restablece expresión, modulación, volumen y panorama, y la app avisa si el silencio viene de ahí. Al cambiar de tono, lo que suena sigue igual hasta soltarlo. L0 19/19, L1 25/25 y medido en el A35; falta que el responsable lo oiga.
+**Hecho:** A35 solo, por USB: banco real, USB "MIDI", audio en los núcleos rápidos, búfer de 2 ráfagas y 20 minutos sin cortes. Números en [test-log.md](test-log.md). Recorrido de [SF2-4You](reference-sf2-4you.md) y [MIDILIVE](reference-midilive.md), con su [comparación](app-survey.md). [Synth Module](reference-synth-module.md) se inventarió desde un video, sin instalarla. PÁNICO restablece expresión, modulación, volumen y panorama, y la app avisa si el silencio viene de ahí. Al cambiar de tono, lo que suena sigue igual hasta soltarlo. L0 19/19, L1 25/25 y medido en el A35. El responsable ya oyó y aprobó el acorde sostenido.
 
 **Alcance confirmado por el responsable:** un tono a la vez. Teclado dividido y capas quedan en la lista de deseos, sin prioridad.
 
 **Sigue, en este orden:**
 
-1. **Escucha del responsable** 📱 de a una prueba: decirle qué va a sonar, esperar unos 20 s y tocar. `tools/listen.ps1 -Phone -Case acorde -From 0:3 -To 0:11 -Gain 3` ya sonó y falta su confirmación final; siguen `pedal`, `expresion` y `volumen`. Usar sonidos bien distintos. Cerrar antes las apps que escuchen el teclado virtual, como SF2-4You.
+1. **Escucha del responsable** 📱, sin instrumento: el agente toca en el A35 por USB.
+   - **Falta:** `pedal` (sigue esta), `expresion` y `volumen`. El `acorde` ya está aprobado.
+   - **Comando:** `tools/listen.ps1 -Phone -Case pedal -From 0:3 -To 0:11 -Gain 3` (órgano y sinte del banco real).
+   - **Forma:** de a una. Avisar qué va a sonar y qué no debe pasar, dar unos 20 s para leer, tocar y esperar lo que oyó. **Antes de cada una, confirmar que puede escuchar:** el guion no se puede cortar una vez que empieza (con `pedal`, unos 8 s).
+   - En `pedal`, las notas del sinte también se sostienen y se acumulan; todo se calla junto al levantar el pedal.
+   - Antes, cerrar las apps que escuchen el teclado virtual, como SF2-4You.
+   - Después de los últimos cambios al guion no se repitió L1; correr `tools/test.ps1` (suena por el PC).
 2. **Equipo real** 🎹: punto 2 de "Ahora". El responsable no tiene piano a mano; preguntar por la Scarlett y el adaptador OTG.
 3. **Canción anterior y siguiente** 🖥️: punto 6.
 
-**Pendiente de respuesta:** confirmar la última columna de [app-survey.md](app-survey.md); qué controles tiene el teclado que se usa en vivo (rueda, perillas, entrada para pedal).
+**Pendiente de respuesta:** confirmar el resto de la última columna de [app-survey.md](app-survey.md); qué controles tiene el teclado que se usa en vivo (rueda, perillas, entrada para pedal).
 
 **Forma de trabajo:** español, corto y simple; un paso a la vez; pocos tokens. Lo manual y rápido en el teléfono se le pide al responsable; lo repetitivo lo hace un script.
 

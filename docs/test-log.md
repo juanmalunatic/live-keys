@@ -112,8 +112,8 @@ Mismo entorno, banco, tono, salida y búfer (192) que la prueba de abajo; acorde
 | Perilla de volumen en 0 | Igual que expresión |
 | Cortes | 0 |
 
-**Escucha del responsable:** acorde de órgano con cambio a sinte, por el altavoz: "parece que funciona"; pidió repetirlo para confirmar.
+**Escucha del responsable:** acorde de órgano con cambio a sinte, por el altavoz, dos veces: **aprobado**. Oyó el órgano sin cambios, el sinte encima, el corte del órgano y la última nota sola.
 
 **Observado aparte:** 15 cortes a las 22:00:35, al desbloquear el teléfono y sin guion sonando. Causa sin investigar.
 
-**Pendiente:** confirmar el acorde; escuchar `pedal`, `expresion` y `volumen`; pedal, perilla y teclado físicos.
+**Pendiente:** escuchar `pedal` (sonó una vez por error, sin evaluar), `expresion` y `volumen`; pedal, perilla y teclado físicos.
